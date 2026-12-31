@@ -14,7 +14,7 @@ with sync_playwright() as pw:
   p.set_viewport_size({'width':w,'height':860})
   for route in routes:
    p.evaluate("""async r=>{if(location.hash==='#'+r)return;await new Promise(resolve=>{window.addEventListener('hashchange',()=>resolve(),{once:true});location.hash=r})}""",route)
-   status=p.evaluate("""()=>[document.documentElement.scrollWidth,document.querySelectorAll('h1').length,!!document.querySelector('#panel')&&!document.querySelector('#result')?.innerText,!!document.querySelector('.warn')]""")
+   status=p.evaluate("""()=>[document.documentElement.scrollWidth,document.querySelectorAll('h1').length,!!document.querySelector('#panel')&&!document.querySelector('#result')?.innerText,!!document.querySelector('#result .warn')]""")
    assert status==[w,1,False,False],(w,route,status)
    if route=='lab/2':
     p.select_option('#removed','1')

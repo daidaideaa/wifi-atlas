@@ -19,20 +19,37 @@ const attributes=[
  [1,'Cluster','11 00 00 00 00 02 2A 64 01 00 02 00 00','8 B 锚点排名、跳数与 4 B 时间信息。结合连续信标判断记录是否更新。',2],
  [2,'Service ID List','11 22 33 44 55 66','每 6 B 一个摘要。仅凭摘要无法判定具体的服务实例。',7],
  [3,'Service Descriptor · SDA','11 22 33 44 55 66 01 00 14 03 02 68 69 02 4F 4B','控制字低两位表示类型。按位 6、2、3、4 的顺序读取绑定图、匹配过滤、响应过滤和 SSI。过滤项的长度须落在过滤区内。',8],
+ [4,'Connection Capability','01 00','连接能力位图。对照后续操作类型，不能用于判定 NDP 成功。',16],
+ [5,'WLAN Infrastructure','02 00 00 00 00 01 02 00 00 00 00 02 20 03 00','BSSID 与接口地址各占 6 B。Map Control 决定位图粒度，尾字节为设备角色。',16],
+ [6,'P2P Operation','01 02 00 00 00 00 01 20 03','先看 P2P 角色，再关联地址与可用时间。P2P 组网不等价于建立 NDP。',16],
+ [7,'IBSS','02 00 00 00 00 01 02 00 00 00 00 02 20 03','IBSS 描述与基础设施描述有相似前缀，末尾不再读取设备角色。',16],
+ [8,'Mesh','02 00 00 00 00 02 20 03 41','位图之后的 Mesh ID 单独展示，不将其作为服务摘要。',16],
+ [9,'Further Service Discovery','20 03','关联进一步发现的时间图。与 0x0E 扩展描述区分。',21],
+ [10,'Further Availability Map','01 02 51 06 03','按条目控制字低两位确定 4、2 或 1 B 时间位图，再进入下一条目。',22],
+ [11,'Country Code','58 5A','两个 ASCII 字节。示例 XZ 表示 Apple 互通指引中的位置未知情形。',31],
+ [12,'Ranging','02 00 00 00 00 01 20 00 03','MAC 地址、映射控制与测距协议之后是时间位图。另见 0x1A、0x1B。',14],
+ [13,'Cluster Discovery','50 6F 9A 01 00 01 00 00 00 00 00 00 00 00 11 00 00 00 00 02 2A 64','依次查看集群标识、时间偏移和锚点排名。注意与 0x01 区分。',2],
+ [15,'Device Capability','00 01 00 04 01 11 00 00 00','检查支持频段、工作模式和切换时间。字段有值不代表平台开放相应 API。',18],
+ [29,'Element Container','00 00 01 41','Map ID 后按 IEEE 信息元素的单字节长度划分。内部数据不递归解析。',16],
+ [30,'Extended WLAN Infrastructure','00 00 00 00 00 00 00 00 00 00 00 00 00 51 06 00 00 00 64 00','并发 AP 的信道与信标信息。示例以零值隐去地址，Operating Class 81 与信道 6 配套。',31],
+ [34,'Cipher Suite Information','04 05 01 07 01','能力字节后逐项读取套件和 Publish ID。示例选择 Apple 指南列出的 5 和 7，未验证实际协商。',30],
+ [35,'Security Context Information','10 00 01 01 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F','标识长度不包含类型和 Publish ID。仅核对结构，不记录或导出数据。',13],
+ [39,'Public Availability','00 00 00 01 03','逐条读取映射与时间位图。用 Map ID 关联其他可用性信息。',22],
+ [221,'Vendor Specific','00 00 00 01','前三字节作为 OUI，余下数据按原值保留。示例不指向具体产品。',16],
  [14,'Service Descriptor Extension · SDEA','01 01 00 06 00 50 6F 9A 01 48 69','通过 Instance ID 找同帧 SDA。控制字低位提示 FSD，位 8 和 9 分别控制距离限制和更新指示。扩展服务信息长度含 OUI 和协议类型。',21],
  [16,'NAN Data Path · NDP','01 00 00 02 00 00 00 00 11 03 08 01','低半字节是类型，高半字节是状态。请求按控制位 3 携带 Publish ID。用发起端地址与 NDP ID 跟踪通路。',11],
- [18,'NAN Availability','01 00 00 07 00 01 10 00 00 01 15 00','条目长度不含自身。Entry Control 位 12 指示时间位图字段。频段与信道列表保留原值，不能由位图单独推断可用信道。',22],
+ [18,'NAN Availability','01 00 00 08 00 01 10 00 00 01 15 10 02','条目长度不含自身。Entry Control 位 12 指示时间位图字段。频段与信道列表按条目计数展开，不能由位图单独推断可用信道。',22],
  [19,'NAN Data Cluster · NDC','02 00 00 00 00 01 01 00 00 00 01 03','首部是 NDC ID 与控制字。按 Map ID、位图控制、长度与内容循环读取调度项。',22],
- [20,'NAN Data Link · NDL','01 00 00 00','解析到 NDL Control。后续可选调度项保留原值，不能仅凭请求断言协商成功。',12],
+ [20,'NAN Data Link · NDL','01 00 00 00','按控制字拆分 Peer ID、最大空闲期与不可变调度项，不能仅凭请求断言协商成功。',12],
  [21,'NDL QoS','02 10 00','最小时隙数和最大时延为不同约束。显示原始数值，未做时间单位换算。',22],
  [26,'Ranging Information','08 01 00','位置可用性标志位 3 置位时读取最近移动指示。这个值不能换算为距离。',14],
- [27,'Ranging Setup','01 00 00 00','读取令牌、类型与状态、原因及控制字。可选 FTM 参数与调度项暂不展开。',15],
+ [27,'Ranging Setup','01 00 00 00','读取令牌、类型与状态、原因及控制字。按控制位读取 FTM 参数块和调度列表。',15],
  [40,'Subscribe Service ID List','11 22 33 44 55 66','每 6 B 一项。与发布服务列表分开记录。',7],
- [41,'NDP Extension · NDPE','01 00 00 02 00 00 00 00 11 03 00','只解析公共前缀。后续 TLV 保留原值，不推断对端端口。',23],
- [42,'Device Capability Extension','00 00','能力声明用于决定接下来检查哪些条件。只显示原始控制字，不判定配对就绪。',24],
+ [41,'NDP Extension · NDPE','01 00 00 02 00 00 00 00 11 03 20 00 08 00 00 00 00 FF FE 00 00 11','按 TLV 分离 8 B 接口标识与其他服务信息，不推断对端端口。',23],
+ [42,'Device Capability Extension','00 03','能力声明用于决定接下来检查哪些条件。显示设置与缓存位，不判定配对就绪。',24],
  [43,'Identity Resolution','00 01 02 03 04 05 06 07 08 11 12 13 14 15 16 17 18','版本 0 拆分 Nonce 与 Tag。仅展示边界，不认证对端身份。',24],
  [44,'Pairing Bootstrapping','01 22 00 05 00 02 AA BB 00 00','低四位 0/1/2 表示通告、请求、响应。响应高四位 0/1/2 表示接受、拒绝、稍后重试。示例展示等待值和 Cookie。',24]
-]
+].sort((a,b)=>a[0]-b[0])
 function parseAttrs(raw){
  if(!/^[0-9a-f\s:]+$/i.test(raw))throw Error('只接受十六进制字节、空格和冒号。')
  const chunks=raw.trim().split(/[\s:]+/)
@@ -73,6 +90,50 @@ function parseAttrs(raw){
     if(c&16)take('Service Info',take('Service Info Length'))
     break
    }
+   case 4:take('Connection Capability',2);break
+   case 5:case 6:case 7:case 8:case 9:case 12:{
+    if(id===5||id===7)take('BSSID',6)
+    if(id===6)take('P2P Role')
+    if(id!==9)take('MAC Address',6)
+    const duration=(take('Map Control')>>4)&3
+    if(duration===3)fail('保留的时间间隔编码。')
+    if(id===12)take('Ranging Protocol')
+    take('Availability Intervals Bitmap',4>>duration)
+    if(id===5)take('Device Role')
+    if(id===8)take('Mesh ID',end-p)
+    break
+   }
+   case 10:
+    take('Map ID')
+    do{
+     const duration=take('Map Entry Control')&3
+     if(duration===3)fail('保留的时间间隔编码。')
+     take('Operating Class');take('Channel');take('Availability Intervals Bitmap',4>>duration)
+    }while(p<end)
+    break
+   case 11:take('Condensed Country String',2);break
+   case 13:take('Cluster ID',6);take('Time Offset',8);take('Anchor Master Rank',8);break
+   case 15:
+    take('Map ID');take('Committed DW',2);take('Supported Bands');take('Operation Mode')
+    take('Antennas');take('Max Channel Switch Time',2);take('Capabilities');break
+   case 29:
+    take('Map ID')
+    while(p<end){take('Element ID');take('Element Data',take('Element Length'))}
+    break
+   case 30:
+    take('BSSID',6);take('MAC Address',6);take('Device Role');take('Operating Class')
+    take('Channel');take('Center Frequency');take('TBTT Offset',2);take('Beacon Interval',2);break
+   case 34:
+    take('Cipher Capabilities')
+    do{take('Cipher Suite ID');take('Publish ID')}while(p<end)
+    break
+   case 35:
+    do{
+     const size=take('Identifier Length',2)
+     take('Identifier Type');take('Publish ID');take('Security Context ID',size)
+    }while(p<end)
+    break
+   case 221:take('OUI',3);take('Vendor Data',end-p);break
    case 14:{
     take('Instance ID')
     const c=take('SDEA Control',2)
@@ -89,11 +150,20 @@ function parseAttrs(raw){
     const t=dialog()
     take('Initiator NDI',6);take('NDP ID')
     const c=take('NDP Control')
-    if(id===16){
-     if((t&15)===0&&(c&8))take('Publish ID')
-     if(t===1||t===17)take('Responder NDI',6)
+    if((t&15)===0&&(c&8))take('Publish ID')
+    if(t===1||t===17)take('Responder NDI',6)
+    if(id===16)take('其余载荷',end-p)
+    else while(p<end){
+     const type=take('TLV Type'),size=take('TLV Length',2)
+     if(type===0){
+      if(size!==8)fail('IPv6 接口标识应为 8 B。')
+      take('IPv6 Interface Identifier',8)
+     }else if(type===1){
+      if(size<3)fail('服务信息缺少 OUI。')
+      take('OUI',3);take('Service Info Body',size-3)
+     }else take('TLV Value',size)
     }
-    take('其余载荷',end-p);break
+    break
    }
    case 18:
     take('Sequence ID');take('Attribute Control',2)
@@ -104,14 +174,31 @@ function parseAttrs(raw){
       if(p+3>=stop)fail('时间位图头不完整。')
       take('Time Bitmap Control',2);take('Time Bitmap',take('Time Bitmap Length'),stop-1)
      }
-     take('Band / Channel List',stop-p)
+     const control=take('Band / Channel Control',1,stop)
+     for(let j=0;j<(control>>4);j++){
+      if(control&1){
+       take('Operating Class',1,stop);take('Channel Bitmap',2,stop);take('Primary Channel Bitmap',1,stop)
+       if(control&2)take('Auxiliary Channel Bitmap',2,stop)
+      }else take('Band ID',1,stop)
+     }
+     if(p!==stop)fail('频段或信道条目数量与长度不符。')
+
     }while(p<end)
     break
-   case 19:
-    take('NDC ID',6);take('NDC Control')
+   case 19:case 39:
+    if(id===19){take('NDC ID',6);take('NDC Control')}
     do{take('Map ID');bitmap()}while(p<end)
     break
-   case 20:case 27:dialog();take(id===20?'NDL Control':'Ranging Control');take('其余载荷',end-p);break
+   case 20:case 27:{
+    dialog()
+    const c=take(id===20?'NDL Control':'Ranging Control')
+    if(id===20){
+     if(c&1)take('Peer ID')
+     if(c&16)take('Max Idle Period',2)
+    }else if(c&2)take('FTM Parameters',3)
+    if(c&(id===20?2:4))do{take('Map ID');bitmap()}while(p<end)
+    break
+   }
    case 21:take('Minimum Time Slots');take('Maximum Latency',2);break
    case 26:if(take('Location Availability')&8)take('Last Movement Indication',2);break
    case 42:take('Extended Capabilities',2);take('其余载荷',end-p);break
@@ -135,7 +222,7 @@ function parseAttrs(raw){
  }
  return result
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning}
 function clusterGrade(pref,tsf){
  if(!/^\d{1,3}$/.test(pref)||+pref>255||!/^\d{1,20}$/.test(tsf)||BigInt(tsf)>=1n<<64n)throw Error('偏好为 0–255，TSF 为 64 位无符号十进制微秒数。')
  return (BigInt(pref)<<64n)|((BigInt(tsf)>>19n)<<19n)
@@ -146,4 +233,34 @@ function matchesFilter(pub,sub){
  if([...p,...s].some(x=>!x))return false
  if(!p.length)return s.every(x=>x==='*')
  return s.length<=p.length&&s.every((x,i)=>x==='*'||p[i]==='*'||p[i]===x)
+}
+
+// Display annotations never take HTML from the input.
+function fieldMeaning(id,k,x){
+ const v=x[0]+256*(x[1]||0)
+ switch(k){
+  case 'Length':return '载荷 '+v+' B，连头 '+(v+3)+' B'
+  case 'Type / Status':{
+   const t=v&15,s=v>>4
+   if(id!==44)return 'Type '+t+' · Status '+s
+   return (['通告','请求','响应'][t]||'保留类型')+(t===2?' · '+(['接受','拒绝','稍后重试'][s]||'保留状态'):'')
+  }
+  case 'Service Control':return [['Publish','Subscribe','Follow-up','保留类型'][v&3],...[ [64,'绑定'],[4,'过滤'],[8,'响应过滤'],[16,'SSI'] ].filter(([m])=>v&m).map(a=>a[1])].join(' · ')
+  case 'SDEA Control':return 'FSD 请求 '+(v&1)+' · 距离限制 '+(v>>8&1)
+  case 'NDP Control':return id===41?'GTK Required '+(v>>5&1):'Publish ID 标志 '+(v>>3&1)
+  case 'Extended Capabilities':return 'Pairing Setup '+(v>>8&1)+' · NPK/NIK Caching '+(v>>9&1)
+  case 'Entry Control':return ['保留','Committed','Potential','Committed + Potential','Conditional','保留','Potential + Conditional','保留'][v&7]+' · 偏好 '+(v>>3&3)
+  case 'Time Bitmap Control':{
+   const d=v&7,period=v>>3&7
+   return (d<4?(16<<d)+' TU/位':'保留粒度')+' · 起点 '+((v>>6&511)*16)+' TU · '+(period?'周期 '+(64<<period)+' TU':'不重复')
+  }
+  case 'Condensed Country String':return x.every(b=>b>=65&&b<=90)?String.fromCharCode(...x):'非大写字母组合'
+  case 'Band ID':return ({2:'2.4 GHz',4:'4.9 / 5 GHz'})[v]||'编号 '+v
+  case 'Cipher Suite ID':return ({5:'NCS-GTK-CCMP-128',7:'NCS-PK-PASN-128'})[v]||'编号 '+v
+  case 'Filter Length':return v?v+' B':'零长通配'
+  case 'Bootstrapping Methods':return ['机会式','显示 PIN','显示口令','显示二维码','NFC 标签','输入 PIN','输入口令','扫描二维码','NFC 读取'].filter((_,i)=>v&(1<<i)).join('、')||'未展开的方法位'
+  case 'Attribute ID':return '0x'+v.toString(16).padStart(2,'0').toUpperCase()
+  case 'Anchor Master Rank':return '0x'+x.slice().reverse().map(b=>b.toString(16).padStart(2,'0')).join('')
+  default:return x.length===1||/Length$|Control$|Maximum Latency|Comeback After|Beacon Interval|Max Idle Period/.test(k)?String(v):'—'
+ }
 }

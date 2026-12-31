@@ -9,8 +9,8 @@ function decoded(list){
  return '<p id="byteInfo" role="status">选择字节或字段，查看对应位置。偏移从 0 开始。</p>'+list.map(o=>{
   const key=p=>'data-field="'+p+'" aria-pressed="false"'
   const bytes=o.fields.map(([k,p,x])=>x.map((b,j)=>`<button type="button" ${key(p)} aria-label="偏移 ${p+j}，${k}，${hex([b])}">${hex([b])}</button>`).join('')).join('')
-  const values=o.fields.map(([k,p,x])=>[`<button type="button" ${key(p)}>${k}</button>`,p,x.length,'<code>'+hex(x)+'</code>',x.length===1?x[0]:['Length','Entry Length','SDEA Control','Entry Control','Maximum Latency','Bootstrapping Methods','Comeback After','Service Info Length'].includes(k)?x[0]+256*x[1]:'—'])
-  return `<h3>${o.name} · ${o.len} B 载荷</h3><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','十进制'],values)
+  const values=o.fields.map(([k,p,x])=>[`<button type="button" ${key(p)}>${k}</button>`,p,x.length,'<code>'+hex(x)+'</code>',fieldMeaning(o.id,k,x)])
+  return `<h3>${o.name} · ${o.len} B 载荷</h3><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','解读 / 数值'],values)
  }).join('')
 }
 function labForm(n,initial=sample){
@@ -21,12 +21,12 @@ function labForm(n,initial=sample){
  <h3>独立比较两个集群 · §3.4.1.1</h3><p>将锚点偏好置于高 8 位，拼接低 19 位清零的 TSF。这里的 X、Y 与上方设备参数独立。</p>
  <div class="split">${[0,1].map(j=>'<fieldset><legend>集群 '+'XY'[j]+'</legend>'+input('锚点偏好','pref'+j,100)+input('TSF（μs）','tsf'+j,524288+j*524288)+'</fieldset>').join('')}</div>`,
  ()=>slider('从第一个窗口起点算起（TU）','tu',100,0,1023),
- ()=>`<label>属性字节流（十六进制）<textarea id="bytes" maxlength="4096" spellcheck="false">${initial}</textarea></label><div class="tools"><button type="button" data-bytes="${initial}">原始示例</button><button type="button" data-bytes="03 09 00 11 22 33 44 55 66 01 00 00">服务描述</button><button type="button" data-bytes="${fixture(attributes.at(-1))}">配对引导</button><button type="button" data-bytes="${initial.slice(0,-3)}">截断示例</button></div>`,
+ ()=>`<label>属性字节流（十六进制）<textarea id="bytes" maxlength="4096" spellcheck="false">${initial}</textarea></label><div class="tools"><button type="button" data-bytes="${initial}">原始示例</button><button type="button" data-bytes="03 09 00 11 22 33 44 55 66 01 00 00">服务描述</button><button type="button" data-bytes="${fixture(attributes.find(a=>a[0]===44))}">配对引导</button><button type="button" data-bytes="${initial.slice(0,-3)}">截断示例</button></div>`,
  ()=>`<div class="split">${input('往返间隔 t₄ − t₁（ns）','rt',16020,'number','step="any" min="0"')}${input('应答间隔 t₃ − t₂（ns）','reply',16000,'number','step="any" min="0"')}</div>`,
  ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join('')
  ][n]()
 }
-const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','输入须从 NAN Attribute ID 开始。支持 17 类属性的部分字段，未知属性按长度跳过。仅检查结构，未验证完整语义。内容仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','仅计算同一信道、相同粒度的两个 8 位示意位图的交集。实际可用性还要核对信道、周期和调度约束。']
+const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','输入须从 NAN Attribute ID 开始。支持 34 类属性的部分字段，未知属性按长度跳过。仅检查结构，未验证完整语义。内容仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','仅计算同一信道、相同粒度的两个 8 位示意位图的交集。实际可用性还要核对信道、周期和调度约束。']
 function bindLab(n){
  const val=id=>document.getElementById(id).value
  const form=document.querySelector('#panel'),out=document.querySelector('#result')
@@ -84,7 +84,7 @@ function bindLab(n){
    let pos=b.dataset.field
    out.querySelectorAll('[data-field]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.field===pos))
    const cells=out.querySelector('tr [data-field="'+pos+'"]').closest('tr').cells
-   document.getElementById('byteInfo').textContent=cells[0].textContent+' ｜ 偏移 '+pos+' ｜ '+cells[2].textContent+' B ｜ '+cells[3].textContent
+   document.getElementById('byteInfo').textContent=cells[0].textContent+' ｜ 偏移 '+pos+' ｜ '+cells[2].textContent+' B ｜ '+cells[3].textContent.slice(0,48)+(cells[3].textContent.length>48?'…':'')+' ｜ '+cells[4].textContent
   }
  }
  update()

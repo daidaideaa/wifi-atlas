@@ -34,7 +34,7 @@ function guide(g){
  return title('协议指南',g?'旧版分组 · <a href="#guide">查看全部模块</a>':'15 个模块 · '+chapters.length+' 篇解读。按协议过程阅读，或按字段和节号搜索。')+
  set.map(([name,ids],i)=>`<section><h2>${String(i+1).padStart(2,'0')}　${name}</h2>${ids.map(chapterRow).join('')}</section>`).join('')
 }
-const versionOf=n=>[24,25].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
+const versionOf=n=>[24,25,30,31].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
 const sectionOf=n=>versionOf(n)==='v3.2'?'v3.2 '+chapters[n-1][2]:chapters[n-1][2]
 function tree(n){
  return modulesIndex.map(([name,ids])=>`<details ${ids.includes(n)?'open':''}><summary>${name}</summary>${ids.map(k=>`<a ${k===n?'aria-current="page" class="active"':''} href="#read/${k}">${chapters[k-1][0]}</a>`).join('')}</details>`).join('')
@@ -42,7 +42,7 @@ function tree(n){
 function article(i){
  const n=i+1,[t,en,ref,lab,src,q,flow,idea,example,check]=chapters[i]
  const related=attributes.filter(a=>a[4]===n)
- const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16],24:[11,19,14],25:[13]}[n]||[])])]
+ const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16,21,23],23:[22],30:[10,14],31:[14],24:[11,19,14],25:[13]}[n]||[])])]
  const blocks=[['mechanism','工作机制','<p>'+idea+'</p>'+(diagrams[n]?.()||'<p class="steps">'+flow.split('|').join(' → ')+'</p>')],
  ['case','场景推演','<p>'+example+'</p>'+supplement(n)],
  ['check','如何验证',`<p>${check}</p><a class="btn blue" href="#lab/${lab+1}">${ico('lab')}${experiments[lab][0]}</a>${related.map(([id,name])=>row('frames/'+codeID(id),name,codeID(id))).join('')}`],
@@ -64,24 +64,27 @@ function supplement(n){
   15:[['事件','处理'],[['onServiceDiscoveredWithinRange','按毫米记录距离，单独检查业务阈值'],['onServiceDiscovered','距离未知，不能记成 0'],['RTT 请求失败','保存失败状态，不参与距离平均']]],
   18:[['Android 事件','可以确认','仍需确认'],[['onAttached','获得父会话','发现是否开启'],['onPublishStarted','本地发布启动','对端接收'],['onServiceDiscovered','本端发现服务','对端身份及网络'],['onLost','该网络丢失','其余会话状态']]],
   19:[['Apple 配置','对照动作'],[['com.apple.developer.wifi-aware','核对 Publish / Subscribe 权限与签名'],['WiFiAwareServices','在 Info.plist 声明双方约定的服务'],['已配对设备','确认应用有权访问选定设备'],['Network framework','验证连接就绪，再交换应用层版本']]],
+  30:[['对端状态','检查点'],[['主动订阅','确认对端发布的服务与引导能力'],['发布端可配对','0x2A 开启设置和缓存，最小化 TXT 信息'],['已配对重连','关闭设置、保留缓存，移除设备名称'],['安全能力','Apple 指南列出套件 ID 5、7，检查能力字段与对应 Publish ID']]],
+  31:[['属性','v4.0 线索','检查'],[['<a href="#frames/0x0E">SDEA</a>','§9.5.4.2','发现阶段的 GTK 要求，本站未解此位'],['<a href="#frames/0x29">NDPE</a>','Apple §55.3','数据通路的 GTK 要求'],['<a href="#frames/0x12">Availability</a>','§9.5.17.1','实时模式下基础设施信道的潜在可用性偏好 3'],['<a href="#frames/0x0B">Country Code</a>','§9.5.12','实际位置与频段约束']]],
   24:[['观察对象','能说明什么'],[['0x2A','能力扩展，检查双方配置'],['0x2B','身份解析字段存在，验证结果另查'],['0x2C','引导方式与状态，不能证明业务已授权']]]
  }
  return data[n]?table(...data[n]):''
 }
 function platform(){
  return title('平台实现','系统版本、运行时能力和产品认证分别核对。以下路径来自文档，未进行真机互通测试。')+
- table(['平台','接入前检查','继续阅读'],[['Android 8.0+','FEATURE_WIFI_AWARE、isAvailable()、运行时权限','<a href="#read/18">会话与回调</a>'],['Android 9+','测距还需 RTT 支持','<a href="#read/15">距离回调</a>'],['Android API 34+','isAwarePairingSupported()','<a href="#read/24">引导与配对</a>'],['Apple','授权、服务声明、设备支持','<a href="#read/19">接入流程</a>']])+
- [29,23,20].map(chapterRow).join('')
+ table(['平台','接入前检查','继续阅读'],[['Android 8.0+','FEATURE_WIFI_AWARE、isAvailable()、运行时权限','<a href="#read/18">会话与回调</a>'],['Android 9+','测距还需 RTT 支持','<a href="#read/15">距离回调</a>'],['Android API 34+','isAwarePairingSupported()','<a href="#read/24">引导与配对</a>'],['iOS / iPadOS 26+','授权、服务声明、设备支持','<a href="#read/19">接入流程</a>']])+
+ [30,31,29,23,20].map(chapterRow).join('')
 }
 const sections95=['Master Indication','Cluster','Service ID List','SDA / SDEA','Connection Capability','WLAN Infrastructure','P2P','IBSS','Mesh','Further Discovery','Further Availability Map','Country Code','Ranging','Cluster Discovery','Device Capability','Data Path','Schedule','Ranging Information','Ranging Setup','FTM Report','Security','Element Container','Non-NAN','Public Availability','Vendor Specific']
-const sectionIDs=[[0],[1],[2,40],[3,14],[],[],[],[],[],[],[],[],[],[],[],[16,41],[18,19,20,21],[26],[27],[],[],[],[],[],[]]
+const sectionIDs=[[0],[1],[2,40],[3,14],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[15],[16,41],[18,19,20,21],[26],[27],[],[34,35],[29],[30],[39],[221]]
 const codeID=id=>'0x'+hex([id])
-const attrRef=id=>id===44?'v4.0 §9.5.21.7 · 引导方式对照':id>=42?'Wireshark · 节号待核':'v3.2 §9.5.'+({14:'4.1',40:'3.1'}[id]||1+sectionIDs.findIndex(ids=>ids.includes(id)))
+const attrRef=id=>id===44?'v4.0 §9.5.21.7 · 引导方式对照':[42,43].includes(id)?'Wireshark · 节号待核':'v3.2 §9.5.'+({14:'4.1',40:'3.1',30:'23.3'}[id]||1+sectionIDs.findIndex(ids=>ids.includes(id)))
 function frames(id){
  const a=attributes.find(x=>x[0]===id)
  if(!a)return title('报文参考','按 Attribute ID 查找。每项提供可编辑的合成样例、字段偏移和截断测试。')+
  [16,17].map(chapterRow).join('')+attributes.map(([k,t])=>row('frames/'+codeID(k),codeID(k)+'　'+t,attrRef(k))).join('')
- return `<div class="crumb"><a href="#frames">报文参考</a> / ${codeID(id)}</div>${title(a[1],attrRef(id))}<p>${a[3]}</p>
+ const legacy=[5,6,7,8,12].includes(id)?info('历史格式','v3.2 已标记该属性为过时。保留此页便于阅读早期记录。',false):''
+ return `<div class="crumb"><a href="#frames">报文参考</a> / ${codeID(id)}</div>${title(a[1],attrRef(id))}<p>${a[3]}</p>${legacy}
  <p class="hint">从属性头起算。Length 为小端载荷长度，整项另加 3 B。字段按 ${refLink(14)} 对照，结构示例未经空口验证。</p>
  <form id="panel">${labForm(3,fixture(a))}<div id="result"></div><div class="end"><button type="reset">恢复示例</button></div></form>${chapterRow(a[4])}`
 }
@@ -102,7 +105,9 @@ function sourcesPage(){
  return title('版本索引','可追溯到 v4.0 的实现引用。联盟公开入口未显示当前版号，无法确认最新正式修订、发布日期和认证计划版本。')+
  '<p>'+[20,9,8,17].map(refLink).join('　')+'</p>'+
  '<h2>修订历史</h2>'+table(['版本','日期','已核范围'],versions.map(([v,d,s])=>['v'+v,d,s]))+
- '<h2>v4.0 专题与认证</h2>'+table(['主题','证据','边界'],[
+ '<h2>v4.0 条款对照</h2><p>以下节号来自一手实现文档的明确引用，尚未取得联盟现行正文。表内行为受平台与角色限制，未确认各功能的首次引入版本。</p>'+
+ table(['定位','专题','证据'],v4Evidence.map(([n,sec,label,where,j])=>[sec,`<a href="#read/${n}">${label}</a>`,`<a href="${sources[j][3]}">${where} ↗</a>`]))+
+ '<h2>专题与认证</h2>'+table(['主题','证据','边界'],[
  ['<a href="#read/24">配对引导</a>',refLink(10),'§9.5.21.7 方法常量。完整状态机待核。'],
  ['<a href="#read/25">USD</a>',refLink(12),'实现 README 明示 v4.0。未核首发版。'],
  ['认证项目',refLink(13),'该产品列出 BLE、TCP/UDP NDP 双角色、测距、配对和 USD。不能外推为必选项。'],
@@ -110,15 +115,16 @@ function sourcesPage(){
  '<h2>章节覆盖矩阵</h2><p>按文章标出依据。已写解读不代表覆盖全部子条款。实验均为合成数据，暂无获授权的实机抓包。</p>'+
  table(['文章','依据','状态'],chapters.map(([t],i)=>[`<a href="${href(i)}">${t}</a>`,sectionOf(i+1),[17,18,28].includes(i)?'平台文档':versionOf(i+1)==='v4.0'?'实现引用':'旧版解读']))+
  '<h2>v3.2 §9.5 的 25 个小节</h2><p>小节与属性 ID 并非一一对应。链接仅表示有字段解析，部分可选内容保留原值。</p>'+
- table(['节号','主题','已支持的 ID'],sections95.map((name,i)=>['§9.5.'+(i+1),name,sectionIDs[i].map(id=>`<a href="#frames/${codeID(id)}">${codeID(id)}</a>`).join(' · ')||'待解码']))+
+ table(['节号','主题','已支持的 ID'],sections95.map((name,i)=>['§9.5.'+(i+1),name,sectionIDs[i].map(id=>`<a href="#frames/${codeID(id)}">${codeID(id)}</a>`).join(' · ')||'0x1C · 报告体引用 IEEE 定义，暂未解码']))+
  '<h2>附录与资料</h2><p>v3.2 规范性附录为 D（集群规模）、I（GAS）、J（IPv6）。资料性附录 A–C 涉及发现后流程、信标与偏好，E–H 涉及安全、过滤器与匹配示例，K–N 涉及调度、安全示例及 BLE 测试向量。未逐项复现。</p>'+
  '<section class="sources">'+sources.map((s,i)=>sourceLink(i)).join('')+'</section>'
 }
 const finder=$('#finder'),query=$('#query')
+const indexedFields=new Map(attributes.map(a=>[a[0],parseAttrs(fixture(a))[0].fields.map(([k,,x])=>k+' '+fieldMeaning(a[0],k,x)).join(' ')]))
 function results(){
  const s=query.value.trim().toLowerCase()
  const data=[
- ...attributes.map(([id,t,,d])=>[codeID(id)+' '+t,attrRef(id),'#frames/'+codeID(id),d+' '+parseAttrs(fixture(attributes.find(a=>a[0]===id)))[0].fields.map(f=>f[0]).join(' ')]),
+ ...attributes.map(([id,t,,d])=>[codeID(id)+' '+t,attrRef(id),'#frames/'+codeID(id),d+' '+indexedFields.get(id)]),
  ...experiments.map(([t,d],i)=>[t,'实验','#lab/'+(i+1),d]),
  ...chapters.flatMap((c,i)=>[[c[0],sectionOf(i+1),href(i),c[1]+' '+c.slice(5,8).join(' ')],[c[0]+' · 推演',versionOf(i+1),href(i)+'/case',c[8]+supplement(i+1).replace(/<[^>]+>/g,' ')],[c[0]+' · 验证',versionOf(i+1),href(i)+'/check',c[9]]]),
  ...glossary.map(([t,d,i])=>[t,'术语',href(i),d]),
@@ -144,7 +150,7 @@ function render(){
  const body=r==='home'?home():r==='guide'?guide(i):r==='read'?article(i-1):r==='lab'?i?lab(i-1):title('实验室','调整参数，观察服务匹配、时间窗口、测距和报文解析结果。')+labs():r==='terms'?terms():r==='frames'?frames(i):r==='platform'?platform():sourcesPage()
  $('#main').innerHTML='<div class="wrap inner '+(['read','home'].includes(r)?'full':'')+'">'+body+'</div>'
  document.querySelectorAll('nav a').forEach(a=>{
-  const on=a.hash==='#'+(r==='read'?([18,19,20,29].includes(i)?'platform':'guide'):r)
+  const on=a.hash==='#'+(r==='read'?([18,19,20,29,30,31].includes(i)?'platform':'guide'):r)
   a.classList.toggle('active',on)
   if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')
  })

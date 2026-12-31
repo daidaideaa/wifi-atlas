@@ -2,14 +2,14 @@
 
 [网站](https://daidaideaa.github.io/wifi-atlas/) · [协议指南](https://daidaideaa.github.io/wifi-atlas/#guide) · [报文参考](https://daidaideaa.github.io/wifi-atlas/#frames) · [实验室](https://daidaideaa.github.io/wifi-atlas/#lab) · [平台实现](https://daidaideaa.github.io/wifi-atlas/#platform) · [版本索引](https://daidaideaa.github.io/wifi-atlas/#sources)
 
-15 个模块、29 篇原创解读。原有 #read/1 至 #read/20、#guide/1 至 #guide/4、#terms、#lab/1 至 #lab/6 和 #sources 保持可用。Ctrl / ⌘ + K 可搜索字段、节号、版本和 API。
+15 个模块、31 篇原创解读。原有 #read/1 至 #read/20、#guide/1 至 #guide/4、#terms、#lab/1 至 #lab/6 和 #sources 保持可用。Ctrl / ⌘ + K 可搜索字段、节号、版本和 API。
 
 ## 复现几个边界
 
 - [服务发现](https://daidaideaa.github.io/wifi-atlas/#lab/1) 中对比按需发布与被动订阅、主动订阅。用 jpeg,* 与 jpeg,small 观察通配。
 - [排名与集群等级](https://daidaideaa.github.io/wifi-atlas/#lab/2) 中让 B 离开。比较 TSF 524287 和 524288 微秒。
 - [窗口](https://daidaideaa.github.io/wifi-atlas/#lab/3) 中观察第 15、16 TU 的差别。
-- [属性解析](https://daidaideaa.github.io/wifi-atlas/#lab/4) 从 Attribute ID 读起，最多输入 4096 个字符。17 类属性支持不同深度的结构解析。未知项按长度跳过。不能直接解析 PCAP、Radiotap 或整帧。
+- [属性解析](https://daidaideaa.github.io/wifi-atlas/#lab/4) 从 Attribute ID 读起，最多输入 4096 个字符。34 类属性支持不同深度的结构解析。未知项按长度跳过。不能直接解析 PCAP、Radiotap 或整帧。
 - [FTM](https://daidaideaa.github.io/wifi-atlas/#lab/5) 对照时差与理想距离。[调度](https://daidaideaa.github.io/wifi-atlas/#lab/6) 检查时隙交集。
 
 ## 证据与边界

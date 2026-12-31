@@ -81,3 +81,24 @@ const versions=[
  ['3.2','2020-10-23','编辑性更新。本站旧版节号、附录与机制的定位依据。'],
  ['4.0','日期待核','AOSP 和 Android API 明确引用。按配对引导与 USD 两条证据展开，未核完整修订表。']
 ]
+sources.push(
+ ['Apple · 2026-12-17','Accessory Design Guidelines §55','第 329–335 页。适用于与 Apple 设备互通的对端，明确要求支持 v4.0。Apple 可能更新同一网址下的章节编号。','https://developer.apple.com/accessories/Accessory-Design-Guidelines.pdf#page=329'],
+ ['Android Developers','Android 10 网络行为','通过 Wi-Fi Aware 建链传递 IPv6 地址和端口。','https://developer.android.com/about/versions/10/behavior-changes-all'],
+ ['Apple Developer','Connecting devices for peer-to-peer Wi-Fi','配对后用 Network 框架建立连接。','https://developer.apple.com/documentation/wifiaware/connecting-paired-devices']
+)
+chapters.push(
+ ['与 iPhone 互通的配对流程','iOS 26 · iPadOS 26 · NIRA · NIK','v4.0 §7.6.4、§9.5.21.2、§9.5.21.7（Apple §55.2–55.5）',3,21,'普通服务发现正常，为什么 iPhone 仍不能和配件配对？','核对认证与能力|按角色引导|设置或验证配对','Apple 要求互通对端通过 Wi-Fi Aware 认证，支持 NIK 缓存、成对保护、组播数据与管理帧保护、信标保护。首次配对和验证已有关系要分开记录。配件作为订阅端时使用主动订阅，发现 Apple 发布端后按六位 PIN 输入路径引导。','如果配件作为发布端，可在用户操作后暂时打开 Pairing Setup，配对时才发送 vendorName、modelName 和 pairingName 等 TXT 记录。配对完成后关闭新配对入口，重连时靠既有关系验证。NIRA 中的 Nonce 与 Tag 不是可以直接读取的长期密钥。','先核对 0x2A 的配对开关与缓存位，再检查 0x2C 的引导状态和 0x22 的套件声明。发现阶段避免传送稳定标识。此处描述 Apple 的对端要求，不能外推到任意两台 Android 设备。'],
+ ['从发现到首包的 Apple 互通检查','GTK Required · Bulk · Realtime','v4.0 §9.5.4.2、§9.5.12、§9.5.17.1、§9.5.23.3、附录 J（Apple §55）',5,21,'配对成功后，为什么数据通路仍被拒绝或首包很慢？','发现声明|通路协商|地址与调度','检查发现阶段 SDEA 的 GTK Required，再检查数据通路请求中 NDPE 的同名位。前者在 v4.0 的引用位置为 §9.5.4.2 表 55，旧版 SDEA 位于 §9.5.4.1。不要按相同小节号跨版本套用位定义。','Apple 指南中 NDP 有两种含义。NAN Data Path 是承载链路，IPv6 Neighbor Discovery Protocol 是邻居发现。该互通路径不依赖后者解析地址。对端按附录 J 推导链路本地地址并更新路由，应用仍需选对接口。','Bulk 适合突发传输。Realtime 需要两端协调更高的可用性，检查基础设施信道、承诺时间和潜在可用性偏好。国家信息未知时，Apple 指南的 XZ 路径不使用 5 GHz。并发连接 AP 时再核对扩展基础设施属性。']
+)
+modulesIndex[13][1].push(30,31)
+const v4Evidence=[
+ [30,'§7.6.4','首次配对与验证','Apple §55.3',21],
+ [31,'§9.5.4.2 表 55','SDEA · GTK Required','与 v3.2 编号不同',21],
+ [31,'§9.5.12','国家信息与频段','Apple §55.3–4',21],
+ [31,'§9.5.17.1','Availability 偏好','Apple §55.6',21],
+ [30,'§9.5.21.2','套件与组密钥能力','Apple §55.3–4',21],
+ [24,'§9.5.21.7','配对引导方式','Android API 34',10],
+ [31,'§9.5.23.3','并发连接的信道信息','Apple §55.3–4',21],
+ [31,'附录 J','IPv6 链路本地地址','Apple §55.6',21],
+ [25,'节号待核','非同步发现 USD','wpa_supplicant',12]
+]
