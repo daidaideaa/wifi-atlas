@@ -41,6 +41,22 @@ function decoded(list){
  }).join('')
 }
 const choose=(label,id,choices)=>`<label>${label}<select id="${id}">${choices.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>`
+function methodPanel(){
+ return `<details class="versions" id="methods"><summary>检查两端引导能力 · v4.0 表 128</summary>
+ <p>输入两端通告的能力掩码，最多四位十六进制数。显示端和输入端的位号不同。此处只比较互补角色，和下方时序参数独立。</p>
+ <div class="split">${input('设备 A · 能力值','maskA','0002','text','maxlength="6" spellcheck="false"')}${input('设备 B · 能力值','maskB','0020','text','maxlength="6" spellcheck="false"')}</div>
+ <div class="tools"><button type="button" data-pair="0008 0080">二维码互补</button><button type="button" data-pair="0010 0100">NFC 互补</button><button type="button" data-pair="0002 0002">两个显示端</button></div>
+ <div id="methodResult" aria-live="polite"></div><p class="hint"><a href="#frames/0x2C">查看 0x2C 字段</a> · <a href="#read/34">关联配对事件</a></p></details>`
+}
+function methodResult(){
+ const raw=[$('#maskA').value.trim(),$('#maskB').value.trim()]
+ if(raw.some(v=>!/^(?:0x)?[0-9a-f]{1,4}$/i.test(v)))return info('请输入 0000–FFFF','可以带 0x 前缀。请填数值，不是空口小端字节序列。',false)
+ const [a,b]=raw.map(v=>parseInt(v,16))
+ const pairs=bootstrapPairs(a,b)
+ const describe=(v,i)=>'AB'[i]+' 端：'+(bootstrapLabels(v).join('、')||'未置位')+'（小端 '+hex([v&255,v>>8])+'）'
+ return info(pairs.length?'可配合的基础方式 · '+pairs.length+' 组':'未找到可配合的基础方式',[a,b].map(describe).join('<br>')+'<br>'+pairs.map(([x,y])=>methodNames[x]+' ↔ '+methodNames[y]).join('、'),!!pairs.length)+
+ '<p class="hint">只匹配位 0–8。位 14、15 按实现显示，不参与角色配对。可配合不保证授权、配对或业务成功。</p>'
+}
 function labForm(n,initial=sample){
  return [
  ()=>`<div class="split">${['发布端 A','订阅端 B'].map((t,i)=>`<fieldset><legend>${t}</legend><label>工作模式<select id="mode${i}">${i?'<option value="listen">被动订阅 · Passive</option><option value="active">主动订阅 · Active</option>':'<option value="send">主动通告 · Unsolicited</option><option value="reply">按需响应 · Solicited</option><option value="both">组合发布</option>'}</select></label>${input('服务名','name'+i,'photo-share')}<code id="sid${i}"></code>${input('过滤项（如 jpeg,*）','filter'+i,'jpeg')}</fieldset>`).join('')}</div>`,
@@ -53,11 +69,11 @@ function labForm(n,initial=sample){
  ()=>`<div class="split">${input('往返间隔 t₄ − t₁（ns）','rt',16020,'number','step="any" min="0"')}${input('应答间隔 t₃ − t₂（ns）','reply',16000,'number','step="any" min="0"')}</div>`,
  ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="split">${choose('信道','ch'+j,[['6','2.4 GHz · 6'],['36','5 GHz · 36']])}${choose('可用性','commit'+j,[['committed','已承诺'],['potential','潜在']])}</div><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join(''),
  ()=>`<div class="trio">${choose('链路条件','link',[['reuse','已有兼容 NDL'],['new','新调度需确认']])}${choose('对端响应','decision',[['accept','继续'],['reject','拒绝']])}${choose('网络与应用','network',[['ok','服务就绪'],['pending','地址未就绪'],['refused','端口拒绝'],['lost','网络丢失']])}</div>`,
- ()=>`<div class="trio">${choose('信任关系','relationship',[['new','首次配对'],['known','已有配对']])}${choose('引导响应','response',[['ok','接受'],['retry','稍后重试一次'],['reject','拒绝']])}${choose('配对结果','verification',[['ok','成功'],['fail','失败']])}</div>`,
+ ()=>`${methodPanel()}<div class="trio">${choose('信任关系','relationship',[['new','首次配对'],['known','已有配对']])}${choose('引导响应','response',[['ok','接受'],['retry','稍后重试一次'],['reject','拒绝']])}${choose('配对结果','verification',[['ok','成功'],['fail','失败']])}</div>`,
  ()=>`<label>各轮首条业务响应时延（ms），失败填 -<textarea id="runs" maxlength="12000" spellcheck="false">210 340 230 190 370 295 - 2100 960 260</textarea></label>${input('限时（ms）','deadline',1000,'number','min="0" step="any"')}`
  ][n]()
 }
-const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','四种输入格式需手动选对起点。34 类属性支持字段解读，0x2D、0x2E 仅识别名称。未知载荷原样保留。所有输入仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
+const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','四种输入格式需手动选对起点。35 类属性支持字段解读，0x2D、0x2E 仅识别名称。未知载荷原样保留。所有输入仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
 notes.push(
  '非安全关联的简化单播示意。新调度选取需要确认的分支，省略重传与其他管理帧。网络、TCP、应用事件分层展示。',
  '基于 v4.0 引导方式引用与开源字段做的教学流程。首次设置与再次验证各压缩为逻辑步骤，未实现密钥操作或真实消息计时。',
@@ -114,6 +130,7 @@ function bindLab(n){
   }else if(n===6||n===7){
    if(n===6)$('#network').disabled=val('decision')==='reject'
    else{
+    $('#methodResult').innerHTML=methodResult()
     $('#response').disabled=val('relationship')==='known'
     $('#verification').disabled=!$('#response').disabled&&val('response')==='reject'
    }
@@ -137,6 +154,10 @@ function bindLab(n){
  form.onreset=()=>requestAnimationFrame(update)
  form.onclick=e=>{
   const b=e.target.closest('button')
+  if(b?.dataset.pair){
+   const [a,c]=b.dataset.pair.split(' ')
+   $('#maskA').value=a;$('#maskB').value=c;update()
+  }
   if(b?.id==='samplePcap')downloadExamples()
   if(b?.dataset.jump){
    const h=document.getElementById('offset-'+b.dataset.jump)

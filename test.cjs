@@ -136,3 +136,27 @@ assert.match(fieldMeaning(14,'SDEA Control',[0x44,4]),/GTK Required 1/)
 assert.match(fieldMeaning(14,'SDEA Control',[0x44,0]),/GTK Required 0/)
 assert.match(parseAttrs('2E 01 00 00')[0].name,/Power Envelope/)
 console.log('802.11 containers, headers, truncation and PCAP records checked')
+const {bootstrapLabels,bootstrapPairs}=require('./models.js')
+assert.deepEqual(bootstrapPairs(2,2),[])
+assert.deepEqual(bootstrapPairs(1,1),[[0,0]])
+assert.deepEqual(bootstrapPairs(0x1e,0x1e0),[[1,5],[2,6],[3,7],[4,8]])
+assert.deepEqual(bootstrapPairs(0xc000,0xc000),[])
+assert.deepEqual(bootstrapLabels(0x4080),['扫描二维码','服务管理'])
+assert.match(fieldMeaning(42,'Extended Capabilities',[0x0e,0]),/未声明/)
+assert.match(fieldMeaning(42,'Extended Capabilities',[0x05,0]),/编码 2/)
+const ulw='01 00 00 04 00 00 00 08 00 00 00 20 00 00 02 00'
+for(const suffix of ['',' 00 02',' 01 51 20 00 01',' 02 51 20 00 01 00 01']){
+ assert.equal(parseAttrs(bytes(23,ulw+suffix)+' 00 02 00 64 2A')[1].id,0)
+}
+for(const suffix of [' 00',' 01 51 20 00',' 02 51 20 00 01 00'])assert.throws(()=>parseAttrs(bytes(23,ulw+suffix)+' 00 02 00 64 2A'))
+assert.equal(fieldMeaning(23,'Starting Time',[255,255,255,255]),'4294967295')
+// Prevent evidence drift when extending ordered article/source arrays.
+const evidence=vm.runInContext('v4Evidence',ctx)
+for(const [chapter,clause,topic,label,source] of evidence){
+ assert.ok(data.chapters[chapter-1]&&clause&&topic&&label)
+ assert.match(data.sources[source][3],/^https:\/\//)
+}
+for(const [section,aidl] of [['§7.6.1.1','NanPairingRequest'],['§7.6.1.2','NanRespondToPairingIndicationRequest'],['§7.6.1.3','NanPairingRequestInd'],['§7.6.1.4','NanPairingConfirmInd'],['§9.5.21.6','NanIdentityResolutionAttribute'],['§9.5.21.7 表 128','NanBootstrappingMethod']]){
+ const item=evidence.find(e=>e[1]===section)
+ assert.ok(data.sources[item[4]][3].endsWith('/'+aidl+'.aidl'))
+}

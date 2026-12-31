@@ -137,3 +137,21 @@ pre{background:var(--wash);overflow:auto;padding:18px;line-height:1.65}pre code{
 .packet-index button{max-width:100%;text-align:left;overflow-wrap:anywhere}
 #result h2[id]{scroll-margin-top:160px}
 #byteInfo{max-height:24vh;overflow:auto}
+#methods p{margin:14px 0}
+#methods summary{color:var(--blue)}
+#result [data-field]{transition:none}
+.dump+.scroll th{white-space:nowrap}
+@media(max-width:640px){
+ #result .dump+.scroll table{min-width:0;width:100%}
+ .dump+.scroll thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .dump+.scroll tbody{display:block}
+ .dump+.scroll tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+ .dump+.scroll td{padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+ .dump+.scroll td:nth-child(2):before{content:"偏移 "}
+ .dump+.scroll td:nth-child(3):after{content:" B"}
+ .dump+.scroll td:nth-child(2),.dump+.scroll td:nth-child(3){font-size:13px;color:var(--muted)}
+ .dump+.scroll td:nth-child(4),.dump+.scroll td:nth-child(5){grid-column:1/-1;padding:0 6px}
+ .dump+.scroll tr:has([aria-pressed=true]){background:var(--sky)}
+ .dump+.scroll button{font-weight:600}
+ #result .dump+.scroll td:last-child{min-width:0;color:var(--muted)}
+}

@@ -42,11 +42,12 @@ const attributes=[
  [19,'NAN Data Cluster · NDC','02 00 00 00 00 01 01 00 00 00 01 03','首部是 NDC ID 与控制字。按 Map ID、位图控制、长度与内容循环读取调度项。',22],
  [20,'NAN Data Link · NDL','01 00 00 00','按控制字拆分 Peer ID、最大空闲期与不可变调度项，不能仅凭请求断言协商成功。',12],
  [21,'NDL QoS','02 10 00','最小时隙数和最大时延为不同约束。显示原始数值，未做时间单位换算。',22],
+ [23,'Unaligned Schedule · ULW','01 00 00 04 00 00 00 08 00 00 00 20 00 00 02 00 01 51 20 00 01','前 16 B 为基础字段。可选控制字低两位决定读取频段、单信道条目或带辅助位图的条目。开始、持续和周期按小端原值展示。',35],
  [26,'Ranging Information','08 01 00','位置可用性标志位 3 置位时读取最近移动指示。这个值不能换算为距离。',14],
  [27,'Ranging Setup','01 00 00 00','读取令牌、类型与状态、原因及控制字。按控制位读取 FTM 参数块和调度列表。',15],
  [40,'Subscribe Service ID List','11 22 33 44 55 66','每 6 B 一项。与发布服务列表分开记录。',7],
  [41,'NDP Extension · NDPE','01 00 00 02 00 00 00 00 11 03 20 00 08 00 00 00 00 FF FE 00 00 11','按 TLV 分离 8 B 接口标识与其他服务信息，不推断对端端口。',23],
- [42,'Device Capability Extension','00 03','能力声明用于决定接下来检查哪些条件。显示设置与缓存位，不判定配对就绪。',24],
+ [42,'Device Capability Extension','00 03','能力声明用于决定接下来检查哪些条件。位 0 指示 6 GHz 监管信息是否存在，置位时取位 1–3 的编码。位 8 和 9 分别用于配对设置与缓存。不能据此判定允许频段。',24],
  [43,'Identity Resolution','00 01 02 03 04 05 06 07 08 11 12 13 14 15 16 17 18','版本 0 拆分 Nonce 与 Tag。仅展示边界，不认证对端身份。',24],
  [44,'Pairing Bootstrapping','01 22 00 05 00 02 AA BB 00 00','低四位 0/1/2 表示通告、请求、响应。响应高四位 0/1/2 表示接受、拒绝、稍后重试。示例展示等待值和 Cookie。',24]
 ].sort((a,b)=>a[0]-b[0])
@@ -203,6 +204,19 @@ function readAttrs(b,p=0,limit=b.length){
     break
    }
    case 21:take('Minimum Time Slots');take('Maximum Latency',2);break
+   case 23:{
+    take('ULW Schedule Control',2);take('Starting Time',4);take('Duration Value',4);take('Period Value',4)
+    take('Countdown');take('ULW Overwrite')
+    if(p===end)break
+    const type=take('ULW Control')&3
+    if(type===0)take('Band ID')
+    else if(type===3)take('保留格式 · 原始字节',end-p)
+    else{
+     take('Operating Class');take('Channel Bitmap',2);take('Primary Channel Bitmap')
+     if(type===2)take('Auxiliary Channel Bitmap',2)
+    }
+    break
+   }
    case 26:if(take('Location Availability')&8)take('Last Movement Indication',2);break
    case 42:take('Extended Capabilities',2);take('其余载荷',end-p);break
    case 43:
@@ -255,7 +269,8 @@ function fieldMeaning(id,k,x){
   case 'Antennas':return 'TX '+(v&15)+' · RX '+(v>>4)
   case 'Capabilities':return id===15?'NDPE '+(v>>3&1)+' · S3 '+(v>>4&1):String(v)
   case 'NDP Control':return id===41?'GTK Required '+(v>>5&1):'Publish ID 标志 '+(v>>3&1)
-  case 'Extended Capabilities':return 'Pairing Setup '+(v>>8&1)+' · NPK/NIK Caching '+(v>>9&1)
+  case 'Extended Capabilities':return 'Pairing Setup '+(v>>8&1)+' · NPK/NIK Caching '+(v>>9&1)+' · 6 GHz 监管信息'+(v&1?'编码 '+(v>>1&7):'未声明')
+  case 'Starting Time':case 'Duration Value':case 'Period Value':return String(x.reduceRight((total,n)=>total*256+n,0))
   case 'Entry Control':return ['保留','Committed','Potential','Committed + Potential','Conditional','保留','Potential + Conditional','保留'][v&7]+' · 偏好 '+(v>>3&3)
   case 'Time Bitmap Control':{
    const d=v&7,period=v>>3&7
@@ -265,7 +280,7 @@ function fieldMeaning(id,k,x){
   case 'Band ID':return ({2:'2.4 GHz',4:'4.9 / 5 GHz'})[v]||'编号 '+v
   case 'Cipher Suite ID':return ({5:'NCS-GTK-CCMP-128',7:'NCS-PK-PASN-128'})[v]||'编号 '+v
   case 'Filter Length':return v?v+' B':'零长通配'
-  case 'Bootstrapping Methods':return ['机会式','显示 PIN','显示口令','显示二维码','NFC 标签','输入 PIN','输入口令','扫描二维码','NFC 读取'].filter((_,i)=>v&(1<<i)).join('、')||'未展开的方法位'
+  case 'Bootstrapping Methods':return bootstrapLabels(v).join('、')||'无置位方法'
   case 'Attribute ID':return '0x'+v.toString(16).padStart(2,'0').toUpperCase()
   case 'Anchor Master Rank':return '0x'+x.slice().reverse().map(b=>b.toString(16).padStart(2,'0')).join('')
   default:return x.length===1||/Length$|Control$|Maximum Latency|Comeback After|Beacon Interval|Max Idle Period/.test(k)?String(v):'—'
@@ -399,4 +414,16 @@ function samplePcap(){
  })
  return new Uint8Array(view.buffer)
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats,parsePacket,exampleFrames,samplePcap}
+const methodNames=['机会式','显示 PIN','显示口令','显示二维码','NFC 标签','输入 PIN','输入口令','扫描二维码','NFC 读取']
+function bootstrapLabels(v){
+ const flags=methodNames.filter((_,i)=>v&(1<<i))
+ if(v&0x4000)flags.push('服务管理')
+ if(v&0x8000)flags.push('跳过引导握手标志')
+ if(v&0x3e00)flags.push('另含未解释位')
+ return flags
+}
+function bootstrapPairs(a,b){
+ const complement=[0,5,6,7,8,1,2,3,4]
+ return complement.flatMap((j,i)=>(a&(1<<i))&&(b&(1<<j))?[[i,j]]:[])
+}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats,parsePacket,exampleFrames,samplePcap,bootstrapLabels,bootstrapPairs}

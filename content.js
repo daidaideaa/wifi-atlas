@@ -140,13 +140,13 @@ const comparisons={
 }
 sources.push(['AOSP · Wi-Fi HAL','NanBandIndex.aidl','固定源码快照。区分发现频段枚举、设备能力与实际通路。','https://android.googlesource.com/platform/hardware/interfaces/+/ee02c9a971b61396f98cb426b8fda99265dfea78/wifi/aidl/android/hardware/wifi/NanBandIndex.aidl'])
 chapters.push(
- ['如何确认 6 GHz 数据通路','6 GHz · NDP · Transmit Power Envelope','v4.0 §6.2.8、§9.5.26–27（目录线索）',5,24,'设备支持 Wi-Fi 6E，就能确认这次 Aware 通路用了 6 GHz 吗？','确认平台实现|检查调度协商|核对业务信道','AOSP 的 NanBandIndex 将 6 GHz 发现频段编为 2。这个数字是 HAL 枚举，不能直接当作空口 Band ID。芯片能连接 6 GHz 接入点、系统能表达该频段、实际 NDP 在该频段承载数据，是三项独立证据。','先记录机型、固件、地区与并发 AP 频率。对照双方可用性通告的 Operating Class、Channel Bitmap 和最终协商，再从设备日志或授权抓包核实业务实际频率。只看到 AP 在 6 GHz 时，通路频段应填未知。','v4.0 的第三方目录另列设备能力扩展和发射功率包络。0x2A 页面只解释配对相关位。缺少正式原文与授权帧时，不能据此计算功率、推断监管许可或判断互通合规。下方模型只演示信道错配。']
+ ['如何确认 6 GHz 数据通路','6 GHz · NDP · Transmit Power Envelope','v4.0 §6.2.8、§9.5.26–27（目录线索）',5,24,'设备支持 Wi-Fi 6E，就能确认这次 Aware 通路用了 6 GHz 吗？','确认平台实现|检查调度协商|核对业务信道','AOSP 的 NanBandIndex 将 6 GHz 发现频段编为 2。这个数字是 HAL 枚举，不能直接当作空口 Band ID。芯片能连接 6 GHz 接入点、系统能表达该频段、实际 NDP 在该频段承载数据，是三项独立证据。','先记录机型、固件、地区与并发 AP 频率。对照双方可用性通告的 Operating Class、Channel Bitmap 和最终协商，再从设备日志或授权抓包核实业务实际频率。只看到 AP 在 6 GHz 时，通路频段应填未知。','v4.0 的第三方目录另列设备能力扩展和发射功率包络。0x2A 的监管信息存在位只能提示字段是否有效。缺少正式原文与授权帧时，不能据此计算功率、推断监管许可或判断互通合规。下方模型只演示信道错配。']
 )
 modulesIndex[5][1].push(32)
 const v4Index=[
  ['§4.5.1–4.5.5','USD 的两端行为、信道与终止',25,'AOSP 示例确认机制，未独立确认节号'],
  ['§6.2.8','6 GHz 通路',32,'AOSP 仅核对发现频段枚举'],
- ['§7.6.1–7.6.6','身份、能力、配对设置与验证',30,'Apple 直接引用 §7.6.4'],
+ ['§7.6.1–7.6.6','身份、能力、配对设置与验证',30,'AOSP 引用 §7.6.1.1–4，Apple 引用 §7.6.4'],
  ['§9.5.26','设备能力扩展',30,'Wireshark 可定位 0x2A'],
  ['§9.5.27','发射功率包络',32,'AOSP 仅确认 ID 0x2E，载荷与适用条件待核']
 ]
@@ -159,3 +159,40 @@ chapters.push(
  ['在 Wireshark 复核三种管理帧','PCAP · TShark · Public Action','§9.1–9.5（布局对照）',3,25,'为什么同一个属性在两个工具中显示的偏移不同？','核对输入起点|找到厂商标识|用字段交叉验证','实验室的合成文件使用原始 802.11 链路类型 105。按 24 B 管理帧头计算，SDF 在 6 B Public Action 前缀后进入属性区。NAF 还要经过 1 B 子类型。信标则先跳过 12 B 固定字段，逐个读取信息元素。实际抓包若含 Radiotap，文件中的位置要另加相应头长。','下载 atlas-synthetic.pcap，以 Wireshark 的 wifi_nan 显示过滤器查看。第二帧 SDEA 的两个控制字节是 44 04。按小端得到 0x0444，对应位 2、6 和 10。Wireshark 旧版可能只显示控制字，位 10 的解释来自 AOSP 定义。','三个示例用于验证结构，未填充某一真实业务所需的所有属性。TShark 4.4.19 已独立识别三种帧类型。导出文件始终由固定示例生成，输入框中的内容不会被下载。不要把示例时间、地址或状态关联成一次真实会话。']
 )
 modulesIndex[11][1].push(33)
+
+const aidlRoot='https://android.googlesource.com/platform/hardware/interfaces/+/1a56e38edc2f2f6189ef405ee1edce554e15cbc0/wifi/aidl/android/hardware/wifi/Nan'
+for(const [file,desc] of [
+ ['PairingRequest','§7.6.1.1 · 发起请求时指定设置或验证。'],
+ ['RespondToPairingIndicationRequest','§7.6.1.2 · 响应方按配对实例作决定。'],
+ ['PairingRequestInd','§7.6.1.3 · 收到请求的事件。'],
+ ['PairingConfirmInd','§7.6.1.4 · 配对结果与类型。'],
+ ['IdentityResolutionAttribute','§9.5.21.6 · NIRA 的随机量与标记。'],
+ ['BootstrappingMethod','§9.5.21.7 表 128 · 引导方式位定义。'],
+ ['BootstrappingRequest','请求使用的会话与重试信息。'],
+ ['BootstrappingConfirmInd','区分响应码、失败原因与等待秒数。'],
+ ['PairingConfig','设置、缓存、验证和引导方式是不同配置项。'],
+ ['Capabilities','核对 supports6g 与 supportsPairing。'],
+ ['DataPathConfirmInd','区分通路实例号、建链结果与信道信息。'],
+ ['DataPathChannelInfo','频率、带宽枚举与空间流。'],
+ ['DataPathScheduleUpdateInd','调度更新可同时涉及多个 NDP。']
+])sources.push(['AOSP · Wi-Fi HAL','Nan'+file,desc,aidlRoot+file+'.aidl'])
+sources.push(['Linux · nl80211','NAN 调度接口 · 60033c8','直接引用 v4.0 表 80、93、100、109 与第 13 章。','https://github.com/torvalds/linux/blob/60033c8dd82da88b3dc7bfdd0895dfcea7017078/include/uapi/linux/nl80211.h#L3215-L3289'])
+chapters.push(
+ ['把配对请求与结果关联起来','Pairing Setup · Verification · NIRA','v4.0 §7.6.1.1–4、§9.5.21.6–7（AOSP 引用）',7,28,'引导已经收到 Accepted，为什么系统还在等待配对确认？','引导方式协商|设置或验证|读取最终结果','先看事件属于哪个过程。Bootstrapping 用 bootstrappingInstanceId 跟踪引导，Pairing 用 pairingInstanceId 跟踪设置或验证。发现会话和对端也有各自的标识。不能因两个整数相同就把它们视为同一请求。','假设设备 A 首次请求，设备 B 返回 Comeback。记录引导确认的等待值，按 Android HAL 给出的秒数等待，重试时带回同一次交互的 Cookie 并标为重试。只有收到配对确认，才核对 requestType、pairingSuccess 和 status。标准的节号排列与事件的时间顺序不同。','重连时先查双方是否保留关系、是否启用验证。NIRA 版本 0 的示例含 8 B Nonce 和 8 B Tag。AIDL 将两者分开交付，不能从这些字节直接读出配对身份密钥。共享诊断记录只保留本地别名、事件类型和结果，省略密钥、Cookie 与身份标记。'],
+ ['调度切换时，哪一张时间表有效？','ULW · Unaligned Schedule · nl80211','v4.0 表 80、93、100、109（Linux 引用）',5,41,'发布了新的可用性，为什么短时间内还沿用旧信道？','读取计划|通知对端|确认切换','Linux nl80211 将本地调度拆成信道定义与 32 个时隙索引。每格 16 TU，合计 512 TU。0xFF 表示该格未调度。索引 0 是列表中的第一条信道定义，不是无线信道 0。空口的 Availability 属性仍要单独读出。','在延后切换模式下，设更新在编号 7 的格内发出。以编号 0 为周期起点，Linux 接口约定在紧接着的第 8 格结束后切换，即 144 TU 边界。若在第 31 格发送，下一格已经跨周期。保留两套信道定义直至获知更新结果。','核对更新完成事件是否带成功标志。更新失败时不能直接用拟议计划计算交集。另看对端 Sequence ID、Committed DW 和 ULW。0x17 可描述未与常规时隙边界对齐的安排。Linux 的固定 32 格是实现约束，不能推广为所有设备的空口格式。'],
+ ['分清即时通信与非同步发现','Instant Communication · USD · Linux','v4.0 第 13 章（Linux 引用）',2,41,'缩短连接等待时间，一定意味着没有集群同步吗？','检查同步模式|记录发现时刻|观察数据通路','即时通信（IC）调整发现与连接的节奏。Linux 在同步配置中定义 INSTANT_COMM 开关，要求同时设置发现信标间隔，启用时由用户空间配置相应调度。USD 则不要求预先建立共享集群时钟。仅凭一次快速发现不能确定使用了哪条路径。','比较三组同服务、同距离的试验。基准组记录常规参与窗口。IC 组记录能力查询、请求频段与会话启动时刻。USD 组记录各端实际驻留频率和监听区间。分别报告未发现次数与限时首包成功率。','Android 的 30 秒限制是平台接口约束。Linux 在能力中区分可配置同步和即时通信。两者不应当作 v4.0 所有设备的统一时限。下方窗口实验仅提供常规 DW 参照。']
+)
+modulesIndex[8][1].push(34)
+modulesIndex[5][1].push(35)
+modulesIndex[10][1].push(36)
+v4Evidence.push(
+ ...['发起配对','响应配对','请求到达','配对确认'].map((label,i)=>[34,'§7.6.1.'+(i+1),label,'AOSP · '+sources[28+i][1],28+i]),
+ [34,'§9.5.21.6','身份解析 NIRA','AOSP · Nonce 与 Tag',32],
+ [34,'§9.5.21.7 表 128','引导方式位图','AOSP · NanBootstrappingMethod',33],
+ [35,'表 80','Committed DW','Linux · NAN_COMMITTED_DW',41],
+ [35,'表 93、100','Availability 与信道条目','Linux · NAN_AVAIL_BLOB / NAN_CHANNEL',41],
+ [35,'表 109','未对齐调度 ULW','Linux · NAN_ULW',41],
+ [36,'第 13 章','即时通信 IC','Linux · NAN_CONF_INSTANT_COMM',41]
+)
+comparisons[23]=['§9.5.17 · 调度属性组。','Linux nl80211 对端 ULW 配置直接引用 v4.0 表 109。字段边界按 Wireshark 实现。']
+comparisons[43]=['旧版未用作该项的字段依据。','AOSP 的 NanIdentityResolutionAttribute 明确引用 §9.5.21.6，列出 8 B Nonce 与 8 B Tag。Cipher Version 按 Wireshark 解析。']

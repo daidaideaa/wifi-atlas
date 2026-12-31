@@ -34,7 +34,7 @@ function guide(g){
  return title('协议指南',g?'旧版分组 · <a href="#guide">查看全部模块</a>':'15 个模块 · '+chapters.length+' 篇解读。按协议过程阅读，或按字段和节号搜索。')+
  set.map(([name,ids],i)=>`<section><h2>${String(i+1).padStart(2,'0')}　${name}</h2>${ids.map(chapterRow).join('')}</section>`).join('')
 }
-const versionOf=n=>[24,25,30,31,32].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
+const versionOf=n=>[24,25,30,31,32,34,35,36].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
 const sectionOf=n=>versionOf(n)==='v3.2'?'v3.2 '+chapters[n-1][2]:chapters[n-1][2]
 function tree(n){
  return modulesIndex.map(([name,ids])=>`<details ${ids.includes(n)?'open':''}><summary>${name}</summary>${ids.map(k=>`<a ${k===n?'aria-current="page" class="active"':''} href="#read/${k}">${chapters[k-1][0]}</a>`).join('')}</details>`).join('')
@@ -42,7 +42,7 @@ function tree(n){
 function article(i){
  const n=i+1,[t,en,ref,lab,src,q,flow,idea,example,check]=chapters[i]
  const related=attributes.filter(a=>a[4]===n)
- const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16,21,23],23:[22],30:[10,14],31:[14,25],32:[25],33:[14,26,27],24:[11,19,14],25:[13]}[n]||[])])]
+ const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16,21,23],23:[22],30:[10,14],31:[14,25],32:[25,37,38,39,40],33:[14,26,27],34:[29,30,31,32,33,34,35,36],35:[14],36:[2,12],24:[11,19,14],25:[13]}[n]||[])])]
  const blocks=[['mechanism','工作机制','<p>'+idea+'</p>'+(diagrams[n]?.()||'<p class="steps">'+flow.split('|').join(' → ')+'</p>')],
  ['case','场景推演','<p>'+example+'</p>'+supplement(n)],
  ['check','如何验证',`<p>${check}</p><a class="btn blue" href="#lab/${lab+1}">${ico('lab')}${experiments[lab][0]}</a>${related.map(([id,name])=>row('frames/'+codeID(id),name,codeID(id))).join('')}`],
@@ -74,6 +74,9 @@ function supplement(n){
   17:[['字节','解释','下一步'],[['00','属性类型','查 Master Indication'],['02 00','小端长度 2','从偏移 3 取 2 B'],['64 2A','偏好 100、随机因子 42','偏移 5 开始下一项']]],
   18:[['Android 事件','可以确认','仍需确认'],[['onAttached','获得父会话','发现是否开启'],['onPublishStarted','本地发布启动','对端接收'],['onServiceDiscovered','本端发现服务','对端身份及网络'],['onLost','该网络丢失','其余会话状态']]],
   19:[['Apple 配置','对照动作'],[['com.apple.developer.wifi-aware','核对 Publish / Subscribe 权限与签名'],['WiFiAwareServices','在 Info.plist 声明双方约定的服务'],['已配对设备','确认应用有权访问选定设备'],['Network framework','验证连接就绪，再交换应用层版本']]],
+  32:[['日志来源','可以确认','仍不能确认'],[['NanCapabilities.supports6g','实现报告支持 6 GHz','本次选择的频率'],['NanDataPathConfirmInd','按 ndpInstanceId 核对成功标志与 channelInfo','后续是否已切换'],['NanDataPathChannelInfo','channelFreq 是 MHz，另看带宽枚举与空间流','每个业务包的实际频点'],['NanDataPathScheduleUpdateInd','按 ndpInstanceIds 更新受影响的通路','未列出的 NDP 是否也切换']]],
+  34:[['时序','HAL 对象','关联点'],[['1 · 发起','NanPairingRequest','发现对端、请求类型'],['2 · 收到','NanPairingRequestInd','对端与配对实例'],['3 · 决定','NanRespondToPairingIndicationRequest','实例号和是否接受'],['4 · 结果','NanPairingConfirmInd','实例、类型、成功标志与状态']]],
+  35:[['层次','定位','对照项'],[['设备能力','v4.0 表 80','<a href="#frames/0x0F">Committed DW</a>'],['空口通告','表 93、100','<a href="#frames/0x12">可用性与信道条目</a>'],['其他时间安排','表 109','<a href="#frames/0x17">ULW</a>'],['本地计划','nl80211','32 格信道索引，0xFF 表示空闲未调度']]],
   33:[['示例 · 人工构造','第一个属性的偏移','对照结果'],['Sync Beacon|42|Master Preference = 100','SDF · Publish|30|SDEA Control = 0x0444','NAF · Request|31|NDP ID = 3'].map(line=>line.split('|'))],
   30:[['对端状态','检查点'],[['主动订阅','确认对端发布的服务与引导能力'],['发布端可配对','0x2A 开启设置和缓存，最小化 TXT 信息'],['已配对重连','关闭设置、保留缓存，移除设备名称'],['安全能力','Apple 指南列出套件 ID 5、7，检查能力字段与对应 Publish ID']]],
   31:[['属性','v4.0 线索','检查'],[['<a href="#frames/0x0E">SDEA</a>','§9.5.4.2','发现阶段 · 位 10，掩码 0x0400'],['<a href="#frames/0x29">NDPE</a>','Apple §55.3','通路请求 · 位 5，掩码 0x20'],['<a href="#frames/0x12">Availability</a>','§9.5.17.1','实时模式下基础设施信道的潜在可用性偏好 3'],['<a href="#frames/0x0B">Country Code</a>','§9.5.12','实际位置与频段约束']]],
@@ -101,19 +104,19 @@ function comparePanel(id){
 function platform(){
  return title('平台实现','系统版本、运行时能力和产品认证分别核对。以下路径来自文档，未进行真机互通测试。')+
  table(['平台','接入前检查','继续阅读'],[['Android 8.0+','FEATURE_WIFI_AWARE、isAvailable()、运行时权限','<a href="#read/18">会话与回调</a>'],['Android 9+','测距还需 RTT 支持','<a href="#read/15">距离回调</a>'],['Android API 34+','isAwarePairingSupported()','<a href="#read/24">引导与配对</a>'],['iOS / iPadOS 26+','授权、服务声明、设备支持','<a href="#read/19">接入流程</a>']])+
- examplePanel(0)+[30,31,29,23,20].map(chapterRow).join('')
+ examplePanel(0)+[34,35,32,30,31,29,23,20].map(chapterRow).join('')
 }
 const sections95=['Master Indication','Cluster','Service ID List','SDA / SDEA','Connection Capability','WLAN Infrastructure','P2P','IBSS','Mesh','Further Discovery','Further Availability Map','Country Code','Ranging','Cluster Discovery','Device Capability','Data Path','Schedule','Ranging Information','Ranging Setup','FTM Report','Security','Element Container','Non-NAN','Public Availability','Vendor Specific']
-const sectionIDs=[[0],[1],[2,40],[3,14],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[15],[16,41],[18,19,20,21],[26],[27],[],[34,35],[29],[30],[39],[221]]
+const sectionIDs=[[0],[1],[2,40],[3,14],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[15],[16,41],[18,19,20,21,23],[26],[27],[],[34,35],[29],[30],[39],[221]]
 const codeID=id=>'0x'+hex([id])
-const attrRef=id=>id===44?'v4.0 §9.5.21.7 · 引导方式对照':[42,43].includes(id)?'Wireshark · 节号待核':'v3.2 §9.5.'+({14:'4.1',40:'3.1',30:'23.3'}[id]||1+sectionIDs.findIndex(ids=>ids.includes(id)))
+const attrRef=id=>id===44?'v4.0 §9.5.21.7 · 引导方式对照':id===43?'v4.0 §9.5.21.6 · AOSP 引用':id===42?'Wireshark · 节号待核':'v3.2 §9.5.'+({14:'4.1',40:'3.1',30:'23.3'}[id]||1+sectionIDs.findIndex(ids=>ids.includes(id)))
 function frames(id){
  const a=attributes.find(x=>x[0]===id)
  if(!a)return title('报文参考','按 Attribute ID 查找。每项提供可编辑的合成样例、字段偏移和截断测试。')+
  row('lab/4','整帧解析与合成 PCAP','Beacon · SDF · NAF')+[16,17,33].map(chapterRow).join('')+attributes.map(([k,t])=>row('frames/'+codeID(k),codeID(k)+'　'+t,attrRef(k))).join('')
  const legacy=[5,6,7,8,12].includes(id)?info('历史格式','v3.2 已标记该属性为过时。保留此页便于阅读早期记录。',false):''
  return `<div class="crumb"><a href="#frames">报文参考</a> / ${codeID(id)}</div>${title(a[1],attrRef(id))}<p>${a[3]}</p>${legacy}${comparePanel(id)}
- <p class="hint">从属性头起算。Length 为小端载荷长度，整项另加 3 B。字段按 ${refLink(14)}${id===14?' 和 '+refLink(25):id===15?' 和 '+refLink(27):''} 对照，结构示例未经空口验证。</p>
+ <p class="hint">从属性头起算。Length 为小端载荷长度，整项另加 3 B。字段按 ${refLink(14)}${id===14?' 和 '+refLink(25):id===15?' 和 '+refLink(27):[23,43,44].includes(id)?' 和 '+refLink(({23:41,43:32,44:33})[id]):''} 对照，结构示例未经空口验证。</p>
  <form id="panel">${labForm(3,fixture(a))}<div id="result"></div><div class="end"><button type="reset">恢复示例</button></div></form>${chapterRow(a[4])}`
 }
 function lab(n){
@@ -143,7 +146,7 @@ function sourcesPage(){
  ['认证项目',refLink(13),'该产品列出 BLE、TCP/UDP NDP 双角色、测距、配对和 USD。不能外推为必选项。'],
  ['FTM',refLink(15),'IEEE 802.11-2016 定位机制与 WFA 服务流程分别核对。']])+
  '<h2>章节覆盖矩阵</h2><p>按文章标出依据。已写解读不代表覆盖全部子条款。实验均为合成数据，暂无获授权的实机抓包。</p>'+
- table(['文章','依据','状态'],chapters.map(([t],i)=>[`<a href="${href(i)}">${t}</a>`,sectionOf(i+1),[17,18,28].includes(i)?'平台文档':i===31?'目录线索':versionOf(i+1)==='v4.0'?'实现引用':'旧版解读']))+
+ table(['文章','依据','状态'],chapters.map(([t],i)=>[`<a href="${href(i)}">${t}</a>`,sectionOf(i+1),[17,18,28].includes(i)?'平台文档':i===31?'HAL 与目录线索':versionOf(i+1)==='v4.0'?'实现引用':'旧版解读']))+
  '<h2>v3.2 §9.5 的 25 个小节</h2><p>小节与属性 ID 并非一一对应。链接仅表示有字段解析，部分可选内容保留原值。</p>'+
  table(['节号','主题','已支持的 ID'],sections95.map((name,i)=>['§9.5.'+(i+1),name,sectionIDs[i].map(id=>`<a href="#frames/${codeID(id)}">${codeID(id)}</a>`).join(' · ')||'0x1C · 报告体引用 IEEE 定义，暂未解码']))+
  '<h2>附录与资料</h2><p>v3.2 规范性附录为 D（集群规模）、I（GAS）、J（IPv6）。资料性附录 A–C 涉及发现后流程、信标与偏好，E–H 涉及安全、过滤器与匹配示例，K–N 涉及调度、安全示例及 BLE 测试向量。未逐项复现。</p>'+
