@@ -196,3 +196,5 @@ v4Evidence.push(
 )
 comparisons[23]=['§9.5.17 · 调度属性组。','Linux nl80211 对端 ULW 配置直接引用 v4.0 表 109。字段边界按 Wireshark 实现。']
 comparisons[43]=['旧版未用作该项的字段依据。','AOSP 的 NanIdentityResolutionAttribute 明确引用 §9.5.21.6，列出 8 B Nonce 与 8 B Tag。Cipher Version 按 Wireshark 解析。']
+experiments.push(['调度切换时间轴','从 32 格索引还原两个周期，检查延后切换与同频候选。','layers'])
+chapters[34][3]=9

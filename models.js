@@ -426,4 +426,32 @@ function bootstrapPairs(a,b){
  const complement=[0,5,6,7,8,1,2,3,4]
  return complement.flatMap((j,i)=>(a&(1<<i))&&(b&(1<<j))?[[i,j]]:[])
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats,parsePacket,exampleFrames,samplePcap,bootstrapLabels,bootstrapPairs}
+// Linux nl80211 (60033c8) models 32 local slots as channel-list indices.
+// Compare frequencies only after resolving indices within each private list.
+// This model assumes one 20 MHz channel per slot, no puncturing or retuning cost.
+function resolveSchedule(raw,channelList){
+ const slots=parseHex(raw)
+ if(slots.length!==32)throw Error('需要 32 个时隙字节，当前 '+slots.length+' 个。')
+ return slots.map((index,i)=>{
+  if(index===255)return null
+  if(index>=channelList.length)throw Error('第 '+i+' 格没有对应的信道索引 '+index+'。')
+  return channelList[index]
+ })
+}
+function scheduleSwitch(oldPlan,newPlan,peer,notice,mode){
+ if(!Number.isInteger(notice)||notice<0||notice>31)throw Error('通知格必须在 0–31 之间。')
+ if(!['immediate','success','pending','failed'].includes(mode))throw Error('未知切换状态。')
+ if([oldPlan,newPlan,peer].some(a=>a.length!==32))throw Error('每份计划应为 32 格。')
+ // For immediate mode the request is made at the start of the selected slot.
+ const boundary=notice+(mode==='immediate'?0:2)
+ const slots=Array.from({length:64},(_,i)=>{
+  const j=i%32
+  const source=i<boundary?'old':mode==='pending'||mode==='failed'?'unknown':'new'
+  const a=source==='unknown'?undefined:(source==='old'?oldPlan:newPlan)[j]
+  const b=peer[j]
+  const match=a===undefined?'unknown':a===null||b===null?'idle':a===b?'common':'different'
+  return {a,b,source,match}
+ })
+ return {boundary,slots}
+}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats,parsePacket,exampleFrames,samplePcap,bootstrapLabels,bootstrapPairs,resolveSchedule,scheduleSwitch}

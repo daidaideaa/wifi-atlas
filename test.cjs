@@ -160,3 +160,18 @@ for(const [section,aidl] of [['§7.6.1.1','NanPairingRequest'],['§7.6.1.2','Nan
  const item=evidence.find(e=>e[1]===section)
  assert.ok(data.sources[item[4]][3].endsWith('/'+aidl+'.aidl'))
 }
+const {resolveSchedule,scheduleSwitch}=require('./models.js')
+const old=resolveSchedule('00'.repeat(32),[2437]),fresh=resolveSchedule('00'.repeat(32),[5180])
+const peer=resolveSchedule('01'.repeat(32),[5180,2437])
+assert.deepEqual(old,peer)
+for(const raw of ['FF'.repeat(33),'FF'.repeat(31),'00'.repeat(31)+'01'])assert.throws(()=>resolveSchedule(raw,[2437]))
+for(let n=0;n<32;n++){
+ for(const mode of ['success','immediate','failed','pending']){
+  const {boundary,slots}=scheduleSwitch(old,fresh,peer,n,mode)
+  assert.equal(boundary,n+(mode==='immediate'?0:2))
+  assert.equal(slots.filter(x=>x.match==='common').length,boundary)
+  assert.equal(slots[boundary].match,['pending','failed'].includes(mode)?'unknown':'different')
+ }
+}
+assert.equal(scheduleSwitch(old,fresh,resolveSchedule('FF'.repeat(32),[]),0,'success').slots[1].match,'idle')
+assert.throws(()=>scheduleSwitch(old,fresh,peer,32,'success'))

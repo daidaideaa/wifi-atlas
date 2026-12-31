@@ -155,3 +155,11 @@ pre{background:var(--wash);overflow:auto;padding:18px;line-height:1.65}pre code{
  .dump+.scroll button{font-weight:600}
  #result .dump+.scroll td:last-child{min-width:0;color:var(--muted)}
 }
+.timeline{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-block:12px 26px}
+.timeline button{font:600 16px/1.4 ui-monospace,monospace;min-height:56px;border:1px solid var(--line);background:var(--wash)}
+.timeline small{display:block;font:13px/1.4 sans-serif;color:var(--muted)}
+.timeline .common{background:var(--sky);color:var(--blue)}.timeline .common small{color:inherit}
+.timeline [aria-pressed=true]{outline:2px solid var(--blue);outline-offset:-2px}
+.timeline button:focus-visible{outline:3px double var(--ink);outline-offset:0}
+#slotReadout{position:sticky;top:76px;z-index:1;padding:10px 0;background:var(--paper);border-bottom:1px solid var(--line);font-size:15px}
+@media(max-width:680px){.timeline{grid-template-columns:repeat(4,minmax(0,1fr))}#slotReadout{top:65px}}

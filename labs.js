@@ -57,6 +57,52 @@ function methodResult(){
  return info(pairs.length?'可配合的基础方式 · '+pairs.length+' 组':'未找到可配合的基础方式',[a,b].map(describe).join('<br>')+'<br>'+pairs.map(([x,y])=>methodNames[x]+' ↔ '+methodNames[y]).join('、'),!!pairs.length)+
  '<p class="hint">只匹配位 0–8。位 14、15 按实现显示，不参与角色配对。可配合不保证授权、配对或业务成功。</p>'
 }
+const channelLists=[[2437,5180],[5180,2437]]
+const scheduleExample=(pattern)=>Array.from({length:4},()=>pattern).join(' ')
+const defaultPlans=[
+ scheduleExample('00 00 FF FF 01 01 FF FF'),
+ scheduleExample('01 01 FF FF 00 00 FF FF'),
+ scheduleExample('00 01 00 FF 00 00 FF FF')
+]
+function planForm(){
+ return `<div class="split">${slider('发出更新的格号','notice',7,0,31)}
+ ${choose('执行方式及结果','outcome',[['success','延后切换 · 已成功'],['pending','延后切换 · 结果未知'],['failed','延后切换 · 已失败'],['immediate','立即切换 · 已成功']])}</div>
+ <div class="tools"><button type="button" data-plan="wrap">跨周期切换</button><button type="button" data-plan="equal">同索引异频</button><button type="button" data-plan="reverse">异索引同频</button></div>
+ <details class="versions" id="editPlans"><summary>编辑 32 格信道索引</summary>
+ <p>A 端的 00 / 01 分别表示 2437 / 5180 MHz，B 端顺序相反。FF 表示未调度。三份计划以同一个时隙 0 为起点。</p>
+ ${['A · 原计划','A · 新计划','B · 对端计划'].map((s,i)=>`<label>${s}<textarea rows="2" id="plan${i}" maxlength="256" spellcheck="false">${defaultPlans[i]}</textarea></label>`).join('')}</details>
+ <p>点选任一格查看双方的频率、计划与时间范围。每格 16 TU，格号从 0 开始。</p>`
+}
+const matchText={idle:'至少一端未调度',common:'同频候选',different:'频率不同',unknown:'计划未确认'}
+const planText={old:'原计划',new:'新计划',unknown:'未知计划'}
+function describeSlot(i,slot){
+ const freq=v=>v===null?'未调度':v===undefined?'未知':v+' MHz'
+ return `周期 ${Math.floor(i/32)+1} · 第 ${i%32} 格 · [${16*i}, ${16*(i+1)}) TU<br>A（${planText[slot.source]}）${freq(slot.a)}，B ${freq(slot.b)} · ${matchText[slot.match]}`
+}
+function planResult(){
+ try{
+  const plans=defaultPlans.map((_,i)=>{
+   try{return resolveSchedule($('#plan'+i).value,channelLists[i===2?1:0])}
+   catch(e){throw Error(['A 原计划','A 新计划','B 计划'][i]+' · '+e.message)}
+  })
+  const mode=$('#outcome').value,n=Number($('#notice').value)
+  const {boundary,slots}=scheduleSwitch(...plans,n,mode)
+  const time=boundary*16,uncertain=slots[boundary].source==='unknown'
+  const message=mode==='pending'?'未收到完成结果。':mode==='failed'?'更新失败，不推断回退状态。':mode==='immediate'?'假设请求在选定格开始时到达。':'按接口约定，通知所在格之后的下一格结束才切换。'
+  const head=info((uncertain?'原定切换':'切换')+' · '+time+' TU（'+(time*1.024).toFixed(3)+' ms）',message+' 对应周期 '+(Math.floor(boundary/32)+1)+' 第 '+boundary%32+' 格。',!uncertain)
+  const rows=[0,1].map(period=>{
+   const part=slots.slice(period*32,period*32+32)
+   const count=part.filter(s=>s.match==='common').length
+   return `<h2>周期 ${period+1} · 已确认同频 ${count} 格（${16*count} TU）</h2>
+    <div class="timeline">${part.map((slot,j)=>{
+     const i=j+period*32
+     const marker=i===boundary?'边界':i===n?'通知':planText[slot.source][0]
+     return `<button type="button" class="${slot.match}" data-slot="${i}" aria-pressed="${i===boundary}" aria-label="周期 ${period+1} 第 ${j} 格，${planText[slot.source]}，${matchText[slot.match]}">${j}<small>${marker} · ${({common:'同',different:'异',idle:'空',unknown:'?'})[slot.match]}</small></button>`
+    }).join('')}</div>`
+  }).join('')
+  return head+'<p class="hint">同 = 同频，异 = 异频，空 = 至少一端未调度，? = 计划未知。格号在第二周期重新从 0 开始。</p><div id="slotReadout" role="status">'+describeSlot(boundary,slots[boundary])+'</div>'+rows
+ }catch(e){return info('请检查时隙表',e.message,false)}
+}
 function labForm(n,initial=sample){
  return [
  ()=>`<div class="split">${['发布端 A','订阅端 B'].map((t,i)=>`<fieldset><legend>${t}</legend><label>工作模式<select id="mode${i}">${i?'<option value="listen">被动订阅 · Passive</option><option value="active">主动订阅 · Active</option>':'<option value="send">主动通告 · Unsolicited</option><option value="reply">按需响应 · Solicited</option><option value="both">组合发布</option>'}</select></label>${input('服务名','name'+i,'photo-share')}<code id="sid${i}"></code>${input('过滤项（如 jpeg,*）','filter'+i,'jpeg')}</fieldset>`).join('')}</div>`,
@@ -70,7 +116,8 @@ function labForm(n,initial=sample){
  ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="split">${choose('信道','ch'+j,[['6','2.4 GHz · 6'],['36','5 GHz · 36']])}${choose('可用性','commit'+j,[['committed','已承诺'],['potential','潜在']])}</div><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join(''),
  ()=>`<div class="trio">${choose('链路条件','link',[['reuse','已有兼容 NDL'],['new','新调度需确认']])}${choose('对端响应','decision',[['accept','继续'],['reject','拒绝']])}${choose('网络与应用','network',[['ok','服务就绪'],['pending','地址未就绪'],['refused','端口拒绝'],['lost','网络丢失']])}</div>`,
  ()=>`${methodPanel()}<div class="trio">${choose('信任关系','relationship',[['new','首次配对'],['known','已有配对']])}${choose('引导响应','response',[['ok','接受'],['retry','稍后重试一次'],['reject','拒绝']])}${choose('配对结果','verification',[['ok','成功'],['fail','失败']])}</div>`,
- ()=>`<label>各轮首条业务响应时延（ms），失败填 -<textarea id="runs" maxlength="12000" spellcheck="false">210 340 230 190 370 295 - 2100 960 260</textarea></label>${input('限时（ms）','deadline',1000,'number','min="0" step="any"')}`
+ ()=>`<label>各轮首条业务响应时延（ms），失败填 -<textarea id="runs" maxlength="12000" spellcheck="false">210 340 230 190 370 295 - 2100 960 260</textarea></label>${input('限时（ms）','deadline',1000,'number','min="0" step="any"')}`,
+ planForm
  ][n]()
 }
 const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','四种输入格式需手动选对起点。35 类属性支持字段解读，0x2D、0x2E 仅识别名称。未知载荷原样保留。所有输入仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
@@ -79,6 +126,7 @@ notes.push(
  '基于 v4.0 引导方式引用与开源字段做的教学流程。首次设置与再次验证各压缩为逻辑步骤，未实现密钥操作或真实消息计时。',
  '示例为合成数据。每个数字是一轮从本机发起到首次业务响应的时间，以英文逗号、中文逗号或空格分隔。等于阈值计成功。只对成功轮次排序，取向上取整的百分位名次。数据仅在本页计算。'
 )
+notes.push('基于 Linux nl80211 的延后切换模型。两端使用相同的 20 MHz 带宽与时间基准，忽略切换开销、竞争和其他无线业务。未确认的时间段不计入同频候选。')
 function bindLab(n){
  const val=id=>document.getElementById(id).value
  const form=document.querySelector('#panel'),out=document.querySelector('#result')
@@ -136,6 +184,8 @@ function bindLab(n){
    }
    const [rows,title,description,ok]=n===6?pathScenario(val('link'),val('decision'),val('network')):pairingScenario(val('relationship'),val('response'),val('verification'))
    out.innerHTML=info(title,description,ok)+sequence('发起端','对端',rows,'流程推演 · 纵向间隔不代表实际时延。')
+  }else if(n===9){
+   out.innerHTML=planResult()
   }else if(n===8){
    try{
     const {success,total,p50,p95,late,failed}=latencyStats(val('runs'),Number(val('deadline')))
@@ -154,6 +204,20 @@ function bindLab(n){
  form.onreset=()=>requestAnimationFrame(update)
  form.onclick=e=>{
   const b=e.target.closest('button')
+  if(b?.dataset.plan){
+   const wrap=b.dataset.plan==='wrap'
+   $('#notice').value=wrap?'31':'7'
+   $('#outcome').value='success'
+   defaultPlans.forEach((d,i)=>$('#plan'+i).value=wrap?d:Array(32).fill(i===2&&b.dataset.plan==='reverse'?'01':'00').join(' '))
+   update()
+  }
+  if(b?.dataset.slot){
+   const i=Number(b.dataset.slot)
+   const plans=defaultPlans.map((_,j)=>resolveSchedule($('#plan'+j).value,channelLists[j===2?1:0]))
+   const {slots}=scheduleSwitch(...plans,+val('notice'),val('outcome'))
+   out.querySelectorAll('[data-slot]').forEach(el=>el.setAttribute('aria-pressed',el===b))
+   $('#slotReadout').innerHTML=describeSlot(i,slots[i])
+  }
   if(b?.dataset.pair){
    const [a,c]=b.dataset.pair.split(' ')
    $('#maskA').value=a;$('#maskB').value=c;update()

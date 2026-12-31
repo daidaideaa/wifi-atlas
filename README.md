@@ -13,6 +13,7 @@
 - [FTM](https://daidaideaa.github.io/wifi-atlas/#lab/5) 对照时差与理想距离。[调度](https://daidaideaa.github.io/wifi-atlas/#lab/6) 检查时隙交集。
 
 - [首包路径](https://daidaideaa.github.io/wifi-atlas/#lab/7) 和 [配对推演](https://daidaideaa.github.io/wifi-atlas/#lab/8) 提供成功、拒绝、重试等分支。[统计工具](https://daidaideaa.github.io/wifi-atlas/#lab/9) 计算限时成功率和成功样本分位数。
+- [调度切换时间轴](https://daidaideaa.github.io/wifi-atlas/#lab/10) 按 nl80211 的 32 格索引模拟立即与延后切换，检查跨周期和未知结果。
 
 ## 证据与边界
 
