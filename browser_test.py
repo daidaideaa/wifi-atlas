@@ -47,9 +47,10 @@ with sync_playwright() as pw:
   assert '双方都在等待' in p.inner_text('#result')
   p.select_option('#mode1','active')
   assert '可以发现服务' in p.inner_text('#result')
-  for term,route in [('0x00','frames/0x00'),('§9.5.21.7','frames/0x2C'),('IPv6','read/23'),('Cookie','frames/0x2C')]:
+  for term,route in [('0x00','frames/0x00'),('§9.5.21.7','frames/0x2C'),('IPv6','read/23'),('Cookie','frames/0x2C/field-9')]:
    p.keyboard.press('Control+k');p.fill('#query',term);p.keyboard.press('Enter')
    p.wait_for_url('**/#'+route)
+  p.wait_for_function("document.querySelector('#byteInfo')?.textContent.includes('Cookie')")
   p.click('.dump button')
   assert p.locator('[data-field][aria-pressed=true]').count()==2
   p.click('td button[data-field="1"]')

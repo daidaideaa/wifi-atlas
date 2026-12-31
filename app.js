@@ -1,7 +1,7 @@
 const $=x=>document.querySelector(x)
 const nav=[['guide','协议指南'],['frames','报文参考'],['lab','实验室'],['platform','平台实现'],['sources','版本索引']]
 const href=i=>'#read/'+(i+1)
-const sourceLink=i=>`<a class="source" href="${sources[i][3]}" target="_blank" rel="noopener noreferrer"><small>${sources[i][0]}</small><b>${sources[i][1]}</b><span>${sources[i][2]}</span></a>`
+const sourceLink=i=>i===17?`<div class="source"><small>旧版书目 · 第三方目录</small><b>Wi-Fi Aware Specification v3.2</b><span>${sources[i][2]}</span></div>`:`<a class="source" href="${sources[i][3]}" target="_blank" rel="noopener noreferrer"><small>${sources[i][0]}</small><b>${sources[i][1]}</b><span>${sources[i][2]}</span></a>`
 const repoURL='https://github.com/daidaideaa/wifi-atlas'
 $('nav').innerHTML=nav.map(([id,name])=>`<a href="#${id}">${name}</a>`).join('')
 $('#search').innerHTML=ico('search')+'<span>搜索</span><kbd aria-hidden="true">⌘ K</kbd>'
@@ -16,12 +16,12 @@ theme()
 $('#theme').onclick=()=>{let el=document.documentElement;el.dataset.theme=el.dataset.theme==='dark'?'light':'dark';try{localStorage.atlasTheme=el.dataset.theme}catch{}theme()}
 function menu(on){$('nav').classList.toggle('open',on);$('#menu').setAttribute('aria-expanded',on)}
 $('#menu').onclick=()=>menu(!$('nav').classList.contains('open'))
-document.addEventListener('click',e=>{if(!e.target.closest('#menu'))menu(false);if(e.target.closest('#matches a')){$('#finder').close();if(e.target.closest('a').hash===location.hash)render()}})
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))menu(false);if(e.target.closest('#matches a')){$('#finder').close();if(e.target.closest('a').hash===location.hash)$('#main').focus({preventScroll:true})}})
 const title=(t,s)=>`<div class="title"><h1>${t}</h1><p>${s}</p></div>`
 const labs=(count=experiments.length)=>'<div class="labgrid">'+experiments.slice(0,count).map(([t,d,k],i)=>`<a class="unit" href="#lab/${i+1}">${ico(k)}<div><h2>${t}</h2><p>${d}</p></div></a>`).join('')+'</div>'
 const row=(url,t,d)=>`<a class="row" href="#${url}"><b>${t}</b><span>${d}</span></a>`
 const table=(headers,rows)=>`<div class="scroll" tabindex="0" role="region" aria-label="${headers.join('、')}"><table><thead><tr>${headers.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
-const refLink=j=>`<a href="${sources[j][3]}" target="_blank" rel="noopener">${sources[j][0]} · ${sources[j][1]} ↗</a>`
+const refLink=j=>j===17?'<a href="#sources/0/history">v3.2 修订与章节依据</a>':`<a href="${sources[j][3]}" target="_blank" rel="noopener">${sources[j][0]} · ${sources[j][1]} ↗</a>`
 function home(){
  return `<div class="intro"><div><small>NEIGHBOR AWARENESS NETWORKING</small><h1>Wi-Fi Aware</h1><p>两台附近的设备如何发现彼此，协商通信时间，再传出第一个数据包？</p><div class="cta"><a class="btn blue" href="#read/1">开始阅读 →</a><a class="btn" href="#lab/4">解析属性</a></div></div>
  <div><a href="#read/6"><h2>两台设备都在等，谁先发消息？</h2></a>${diagrams[6]()}</div></div>
@@ -34,7 +34,7 @@ function guide(g){
  return title('协议指南',g?'旧版分组 · <a href="#guide">查看全部模块</a>':'15 个模块 · '+chapters.length+' 篇解读。按协议过程阅读，或按字段和节号搜索。')+
  set.map(([name,ids],i)=>`<section><h2>${String(i+1).padStart(2,'0')}　${name}</h2>${ids.map(chapterRow).join('')}</section>`).join('')
 }
-const versionOf=n=>[24,25,30,31].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
+const versionOf=n=>[24,25,30,31,32].includes(n)?'v4.0':n===29?'AOSP':'v3.2'
 const sectionOf=n=>versionOf(n)==='v3.2'?'v3.2 '+chapters[n-1][2]:chapters[n-1][2]
 function tree(n){
  return modulesIndex.map(([name,ids])=>`<details ${ids.includes(n)?'open':''}><summary>${name}</summary>${ids.map(k=>`<a ${k===n?'aria-current="page" class="active"':''} href="#read/${k}">${chapters[k-1][0]}</a>`).join('')}</details>`).join('')
@@ -58,10 +58,20 @@ function article(i){
 }
 function supplement(n){
  const data={
+  2:[['对象','比较依据','不能推出'],[['设备排名','偏好、随机因子、接口地址','集群一定被选中'],['集群等级','锚点偏好与低 19 位清零的 TSF','设备角色立即改变'],['本地锚点记录','排名、跳数与 AMBTT 的更新情况','所有邻居已同步']]],
+  3:[['2.4 GHz 窗口起点','同步信标处理'],[['Master','进入窗口竞争流程，不能保证最终发出'],['Non-Master Sync','也参与竞争。该状态并不表示自己是锚点'],['Non-Master Non-Sync','一般不发起同步信标，仍要考虑窗口内自认锚点等特殊分支'],['退避尚未归零时进入 Non-Sync','取消本窗口的同步信标发送。核对转换时刻与退避状态']]],
+  4:[['相位','到可参与窗口的等待','说明'],[['15 TU','0','尚余 1 TU'],['16 TU','496 TU','窗口刚结束'],['511 TU','1 TU','下一个起点将到'],['512 TU','0','新窗口起点']]],
   6:[['发布 / 订阅','Passive','Active'],[['Unsolicited','监听通告','可接收主动通告'],['Solicited','双方等待','请求后响应'],['组合发布','监听通告','通告或按需响应']]],
+  7:[['标识','范围','排查方式'],[['Service ID','服务名对应 6 B 摘要','检查大小写规范化与分隔符'],['Instance ID','一个服务实例','关联同帧扩展描述'],['Requestor Instance ID','请求与响应之间的关联','主动通告示例取零，响应时核对请求实例']]],
   8:[['有序项 · 发布侧 / 订阅侧','推演'],[['jpeg,large / jpeg','前缀匹配'],['jpeg,* / jpeg,small','第二项通配'],['jpeg / jpeg,small','缺少第二项']]],
+  9:[['订阅端','发布端','注意'],[['收到发现回调','可能还没有对端句柄','本端可见性不对称'],['发送短消息','收到并关联 PeerHandle','记录消息序号与会话代次'],['等待业务确认','按请求序号返回确认','发送成功回调不能证明业务已处理']]],
+  10:[['最后一个成功事件','下一步只改变一项'],[['attach 成功','检查发现会话启动回调'],['发现启动','把按需发布改为主动通告'],['匹配完成','用最小消息验证返回路径'],['普通回调且距离未知','确认 RTT 支持和发布端测距开关']]],
   11:[['条件','下一步','排查证据'],[['已有兼容 NDL','评估复用','对照资源与安全条件'],['新建调度','提议、响应、按需确认','检查双方通告及最终选择'],['拒绝','终止本次申请','保存原因码，不打开业务连接'],['已建立后终止','回收该通路','检查共享链路上其他通路']]],
+  13:[['检查点','可接受的证据','仍不充分的证据'],[['配对','系统确认目标设备','同名服务'],['通路保护','双端协商结果','仅有能力位'],['业务授权','应用认证与权限检查','拥有网络连接']]],
+  14:[['误差源','表现','对照方法'],[['时钟偏差','两组差分的时间尺度不一致','缩短并固定观察区间'],['多径','首径判断不稳定','分开统计视距与遮挡'],['单位混用','距离相差数量级','先统一为纳秒再计算']]],
   15:[['事件','处理'],[['onServiceDiscoveredWithinRange','按毫米记录距离，单独检查业务阈值'],['onServiceDiscovered','距离未知，不能记成 0'],['RTT 请求失败','保存失败状态，不参与距离平均']]],
+  16:[['帧','先找什么','可关联的证据'],[['Beacon','NAN 信息元素与时间戳','集群、锚点、同步节拍'],['SDF','服务描述和实例 ID','发布、订阅或后续交互'],['NAF','动作子类型、令牌与状态','通路协商、调度或测距']]],
+  17:[['字节','解释','下一步'],[['00','属性类型','查 Master Indication'],['02 00','小端长度 2','从偏移 3 取 2 B'],['64 2A','偏好 100、随机因子 42','偏移 5 开始下一项']]],
   18:[['Android 事件','可以确认','仍需确认'],[['onAttached','获得父会话','发现是否开启'],['onPublishStarted','本地发布启动','对端接收'],['onServiceDiscovered','本端发现服务','对端身份及网络'],['onLost','该网络丢失','其余会话状态']]],
   19:[['Apple 配置','对照动作'],[['com.apple.developer.wifi-aware','核对 Publish / Subscribe 权限与签名'],['WiFiAwareServices','在 Info.plist 声明双方约定的服务'],['已配对设备','确认应用有权访问选定设备'],['Network framework','验证连接就绪，再交换应用层版本']]],
   30:[['对端状态','检查点'],[['主动订阅','确认对端发布的服务与引导能力'],['发布端可配对','0x2A 开启设置和缓存，最小化 TXT 信息'],['已配对重连','关闭设置、保留缓存，移除设备名称'],['安全能力','Apple 指南列出套件 ID 5、7，检查能力字段与对应 Publish ID']]],
@@ -121,49 +131,68 @@ function filter(){
 function sourcesPage(){
  return title('版本索引','可追溯到 v4.0 的实现引用。联盟公开入口未显示当前版号，无法确认最新正式修订、发布日期和认证计划版本。')+
  '<p>'+[20,9,8,17].map(refLink).join('　')+'</p>'+
- '<h2>修订历史</h2>'+table(['版本','日期','已核范围'],versions.map(([v,d,s])=>['v'+v,d,s]))+
+ '<h2 id="history" tabindex="-1">修订历史</h2><p>旧版书目为 Wi-Fi Alliance《Wi-Fi Aware Specification》v3.2（2020-10-23），第 2 页修订表，第 3–7 页目录。借助 device.report 的索引核对。第三方文件直链本轮返回 403，故仅保留书目信息。</p>'+table(['版本','日期','已核范围'],versions.map(([v,d,s])=>['v'+v,d,s]))+
  '<h2>v4.0 条款对照</h2><p>以下节号来自一手实现文档的明确引用，尚未取得联盟现行正文。表内行为受平台与角色限制，未确认各功能的首次引入版本。</p>'+
  table(['定位','专题','证据'],v4Evidence.map(([n,sec,label,where,j])=>[sec,`<a href="#read/${n}">${label}</a>`,`<a href="${sources[j][3]}">${where} ↗</a>`]))+
+ '<h2>v4.0 目录线索与缺口</h2><p>第三方索引 Scribd 文档 738673784 的第 2 页修订表列出 2022-12-07，目录列出以下主题。日期与节号均待联盟正式文件复核。这里只记录书目线索，不将其作为正式发布证明。</p>'+
+ table(['目录定位','关联文章','核验边界'],v4Index.map(([sec,t,n,d])=>[sec,`<a href="#read/${n}">${t}</a>`,d]))+
  '<h2>专题与认证</h2>'+table(['主题','证据','边界'],[
  ['<a href="#read/24">配对引导</a>',refLink(10),'§9.5.21.7 方法常量。完整状态机待核。'],
  ['<a href="#read/25">USD</a>',refLink(12),'实现 README 明示 v4.0。未核首发版。'],
  ['认证项目',refLink(13),'该产品列出 BLE、TCP/UDP NDP 双角色、测距、配对和 USD。不能外推为必选项。'],
  ['FTM',refLink(15),'IEEE 802.11-2016 定位机制与 WFA 服务流程分别核对。']])+
  '<h2>章节覆盖矩阵</h2><p>按文章标出依据。已写解读不代表覆盖全部子条款。实验均为合成数据，暂无获授权的实机抓包。</p>'+
- table(['文章','依据','状态'],chapters.map(([t],i)=>[`<a href="${href(i)}">${t}</a>`,sectionOf(i+1),[17,18,28].includes(i)?'平台文档':versionOf(i+1)==='v4.0'?'实现引用':'旧版解读']))+
+ table(['文章','依据','状态'],chapters.map(([t],i)=>[`<a href="${href(i)}">${t}</a>`,sectionOf(i+1),[17,18,28].includes(i)?'平台文档':i===31?'目录线索':versionOf(i+1)==='v4.0'?'实现引用':'旧版解读']))+
  '<h2>v3.2 §9.5 的 25 个小节</h2><p>小节与属性 ID 并非一一对应。链接仅表示有字段解析，部分可选内容保留原值。</p>'+
  table(['节号','主题','已支持的 ID'],sections95.map((name,i)=>['§9.5.'+(i+1),name,sectionIDs[i].map(id=>`<a href="#frames/${codeID(id)}">${codeID(id)}</a>`).join(' · ')||'0x1C · 报告体引用 IEEE 定义，暂未解码']))+
  '<h2>附录与资料</h2><p>v3.2 规范性附录为 D（集群规模）、I（GAS）、J（IPv6）。资料性附录 A–C 涉及发现后流程、信标与偏好，E–H 涉及安全、过滤器与匹配示例，K–N 涉及调度、安全示例及 BLE 测试向量。未逐项复现。</p>'+
  '<section class="sources">'+sources.map((s,i)=>sourceLink(i)).join('')+'</section>'
 }
 const finder=$('#finder'),query=$('#query')
+const fieldLinks=attributes.flatMap(a=>{
+ const seen=new Set()
+ return parseAttrs(fixture(a))[0].fields.flatMap(([k,p,x])=>{
+  if(p<3||seen.has(k))return []
+  seen.add(k)
+  return [[k,codeID(a[0])+' · '+attrRef(a[0]),'#frames/'+codeID(a[0])+'/field-'+p,fieldMeaning(a[0],k,x)]]
+ })
+})
 const indexedFields=new Map(attributes.map(a=>[a[0],parseAttrs(fixture(a))[0].fields.map(([k,,x])=>k+' '+fieldMeaning(a[0],k,x)).join(' ')]))
 function results(){
  const s=query.value.trim().toLowerCase()
  const data=[
  ...attributes.map(([id,t,,d])=>[codeID(id)+' '+t,attrRef(id),'#frames/'+codeID(id),d+' '+indexedFields.get(id)]),
- ...platformSnippets.map(([name,code,d],i)=>[name,'平台示例',i===2?'#read/19/case':'#platform',code+' '+d]),
+ ...fieldLinks,
+ ...platformSnippets.map(([name,code,d],i)=>[name,'平台示例','#platform/'+i,code+' '+d]),
  ...experiments.map(([t,d],i)=>[t,'实验','#lab/'+(i+1),d]),
  ...chapters.flatMap((c,i)=>[[c[0],sectionOf(i+1),href(i),c[1]+' '+c.slice(5,8).join(' ')],[c[0]+' · 推演',versionOf(i+1),href(i)+'/case',c[8]+supplement(i+1).replace(/<[^>]+>/g,' ')],[c[0]+' · 验证',versionOf(i+1),href(i)+'/check',c[9]]]),
+ ...v4Index.map(([sec,t,n,d])=>[t,'v4.0 '+sec+' · 目录线索','#read/'+n,d]),
+ ...v4Evidence.map(([n,sec,t,where])=>[t,'v4.0 '+sec,'#read/'+n,where]),
  ...glossary.map(([t,d,i])=>[t,'术语',href(i),d]),
  ...versions.map(([v,d,t])=>['v'+v,'修订记录','#sources',d+t]),
  ...sources.map(([a,t,d])=>[t,'资料','#sources',a+d])]
- function score([t,v,,d]){
+ function score([t,v,h,d]){
   const a=t.toLowerCase()
-  return a===s?0:a.startsWith(s+' ')?1:a.includes(s)?2:v.toLowerCase().includes(s)?3:d.toLowerCase().includes(s)?4:5
+  return a===s?0:a.startsWith(s+' ')&&!h.includes('/field-')?1:a.includes(s)?(h.includes('/field-')?2.5:2):v.toLowerCase().includes(s)?3:d.toLowerCase().includes(s)?4:5
  }
  $('#matches').innerHTML=(s?data.filter(x=>score(x)<5).sort((a,b)=>score(a)-score(b)):data).slice(0,s?60:8).map(([t,d,h])=>row(h.slice(1),t,d)).join('')||'<p>没有找到匹配内容，试试 NDP、测距或同步。</p>'
 }
 $('#search').onclick=()=>{menu(false);query.value='';results();finder.showModal();query.focus()}
 query.oninput=results
-query.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();$('#matches a')?.click()}}
+query.onkeydown=e=>{if(!e.isComposing&&e.key==='ArrowDown'){e.preventDefault();$('#matches a')?.focus()}if(!e.isComposing&&e.key==='Enter'){e.preventDefault();$('#matches a')?.click()}}
+$('#matches').onkeydown=e=>{
+ if(!['ArrowDown','ArrowUp'].includes(e.key))return
+ e.preventDefault()
+ const next=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling
+ ;(next||query).focus()
+}
 finder.onclick=e=>{if(e.target===finder)finder.close()}
 window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#search').click()}if(e.key==='Escape'&&$('nav').classList.contains('open')){menu(false);$('#menu').focus()}})
 function render(){
  let [r,num,anchor]=location.hash.slice(1).split('/'),i=Number(num)||0
  if(!nav.some(x=>x[0]===r)&&!['read','terms'].includes(r))r='home'
  if(r==='frames')i=/^0x[\da-f]{2}$/i.test(num)?Number(num):-1
- else if(!Number.isInteger(i)||i<0||i>({guide:4,lab:experiments.length,read:chapters.length}[r]||0))i=0
+ else if(!Number.isInteger(i)||i<0||i>({guide:4,platform:2,lab:experiments.length,read:chapters.length}[r]||0))i=0
  if(r==='read'&&!i)r='guide'
  const body=r==='home'?home():r==='guide'?guide(i):r==='read'?article(i-1):r==='lab'?i?lab(i-1):title('实验室','比较服务匹配、配对与建链分支，解析字段或计算时延。')+labs():r==='terms'?terms():r==='frames'?frames(i):r==='platform'?platform():sourcesPage()
  $('#main').innerHTML='<div class="wrap inner '+(['read','home'].includes(r)?'full':'')+'">'+body+'</div>'
@@ -182,10 +211,16 @@ function render(){
    $('#comparison').textContent=comparisons[i][button.dataset.version]
   })
  }
- if($('#snippet'))bindExamples()
+ if($('#snippet')){
+  bindExamples()
+  if(r==='platform'&&i)document.querySelector('[data-snippet="'+i+'"]').click()
+ }
  document.title=$('h1').textContent+' · Wi-Fi Atlas'
- const target=r==='read'&&['case','mechanism','check','ref'].includes(anchor)&&document.getElementById(anchor)
- if(target){target.focus({preventScroll:true});target.scrollIntoView()}
+ const target=r==='sources'&&anchor==='history'?$('#history'):r==='read'&&['case','mechanism','check','ref'].includes(anchor)&&document.getElementById(anchor)
+ const field=r==='frames'&&/^field-\d+$/.test(anchor)&&$('td [data-field="'+anchor.slice(6)+'"]')
+ if(field){field.click();field.focus({preventScroll:true});field.scrollIntoView({block:'center'})}
+ else if(r==='platform'&&num){$('#snippet pre').focus({preventScroll:true});$('#snippet pre').scrollIntoView({block:'center'})}
+ else if(target){target.focus({preventScroll:true});target.scrollIntoView()}
  else{window.scrollTo(0,0);$('#main').focus({preventScroll:true})}
  const current=$('.tree .active')
  if(current)current.parentNode.parentNode.scrollTop=Math.max(0,current.offsetTop-120)

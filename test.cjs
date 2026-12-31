@@ -84,3 +84,23 @@ assert.equal(pairingScenario('new','reject','ok')[3],false)
 assert.deepEqual(latencyStats('100, 30，50 - 101',100),{success:3,total:5,p50:50,p95:100,failed:1,late:1})
 assert.equal(latencyStats('- -',500).p95,null)
 for(const bad of ['','','1e3','-20','NaN','100ms'])assert.throws(()=>latencyStats(bad,1000))
+// A changed length or control byte must never consume the sentinel attribute.
+// Successful structural parses must preserve every byte, including unknown data.
+let variants=0
+for(const [id,,payload] of attributes){
+ const bytes=Buffer.from(payload.replaceAll(' ',''),'hex')
+ for(let i=0;i<bytes.length;i++){
+  for(const value of [0,1,3,4,8,16,32,64,128,255]){
+   const stream=Buffer.from([id,bytes.length,0,...bytes,254,0,0])
+   stream[i+3]=value
+   variants++
+   let decoded
+   try{decoded=parseAttrs(stream.toString('hex'))}
+   catch(e){assert.match(e.message,/^偏移 /);continue}
+   assert.equal(decoded.length,2)
+   assert.equal(decoded[1].id,254)
+   assert.deepEqual(Buffer.from(decoded.flatMap(a=>a.fields.flatMap(f=>f[2]))),stream)
+  }
+ }
+}
+console.log(variants+' single-byte variants checked for structural boundaries')
