@@ -50,18 +50,21 @@ const attributes=[
  [43,'Identity Resolution','00 01 02 03 04 05 06 07 08 11 12 13 14 15 16 17 18','版本 0 拆分 Nonce 与 Tag。仅展示边界，不认证对端身份。',24],
  [44,'Pairing Bootstrapping','01 22 00 05 00 02 AA BB 00 00','低四位 0/1/2 表示通告、请求、响应。响应高四位 0/1/2 表示接受、拒绝、稍后重试。示例展示等待值和 Cookie。',24]
 ].sort((a,b)=>a[0]-b[0])
-function parseAttrs(raw){
+function parseHex(raw){
  if(!/^[0-9a-f\s:]+$/i.test(raw))throw Error('只接受十六进制字节、空格和冒号。')
  const chunks=raw.trim().split(/[\s:]+/)
  if(chunks.some(x=>!x||x.length%2))throw Error('请提供完整字节，每个字节由两个十六进制字符组成。')
- const b=chunks.join('').match(/../g).map(x=>parseInt(x,16)),result=[]
- let p=0
- while(p<b.length){
-  const offset=p,id=b[p],name=attributes.find(a=>a[0]===id)?.[1]||'未解码的属性'
+ return chunks.join('').match(/../g).map(x=>parseInt(x,16))
+}
+function parseAttrs(raw){return readAttrs(parseHex(raw))}
+function readAttrs(b,p=0,limit=b.length){
+ const result=[]
+ while(p<limit){
+  const offset=p,id=b[p],name=attributes.find(a=>a[0]===id)?.[1]||({45:'S3 · 仅识别 ID',46:'Transmit Power Envelope · 仅识别 ID'})[id]||'未解码的属性'
   const fail=msg=>{throw Error('偏移 '+p+' · '+name+' ｜ '+msg)}
-  if(p+3>b.length)fail('属性头不足 3 字节。')
+  if(p+3>limit)fail('属性头不足 3 字节。')
   const len=b[p+1]+256*b[p+2],end=p+3+len,fields=[]
-  if(end>b.length)fail('声明载荷 '+len+' B，只剩 '+(b.length-p-3)+' B。')
+  if(end>limit)fail('声明载荷 '+len+' B，只剩 '+(limit-p-3)+' B。')
   function take(k,n=1,limit=end){
    if(p+n>limit)fail(k+' 需要 '+n+' B，当前区域剩 '+(limit-p)+' B。')
    if(!n)return 0
@@ -222,7 +225,6 @@ function parseAttrs(raw){
  }
  return result
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats}
 function clusterGrade(pref,tsf){
  if(!/^\d{1,3}$/.test(pref)||+pref>255||!/^\d{1,20}$/.test(tsf)||BigInt(tsf)>=1n<<64n)throw Error('偏好为 0–255，TSF 为 64 位无符号十进制微秒数。')
  return (BigInt(pref)<<64n)|((BigInt(tsf)>>19n)<<19n)
@@ -246,7 +248,12 @@ function fieldMeaning(id,k,x){
    return (['通告','请求','响应'][t]||'保留类型')+(t===2?' · '+(['接受','拒绝','稍后重试'][s]||'保留状态'):'')
   }
   case 'Service Control':return [['Publish','Subscribe','Follow-up','保留类型'][v&3],...[ [64,'绑定'],[4,'过滤'],[8,'响应过滤'],[16,'SSI'] ].filter(([m])=>v&m).map(a=>a[1])].join(' · ')
-  case 'SDEA Control':return 'FSD 请求 '+(v&1)+' · 距离限制 '+(v>>8&1)
+  case 'SDEA Control':return 'GTK Required '+(v>>10&1)+' · 安全请求 '+(v>>6&1)+' · 数据通路请求 '+(v>>2&1)+' · FSD 请求 '+(v&1)+' · 测距请求 '+(v>>7&1)+' · 距离限制 '+(v>>8&1)
+  case 'NAF Subtype':return nafTypes[v]||'未识别子类型 '+v
+  case 'Protocol Type':return ({1:'Bonjour',2:'Generic',3:'CSA Matter'})[v]||'编号 '+v
+  case 'Beacon Interval':return v+' TU'
+  case 'Antennas':return 'TX '+(v&15)+' · RX '+(v>>4)
+  case 'Capabilities':return id===15?'NDPE '+(v>>3&1)+' · S3 '+(v>>4&1):String(v)
   case 'NDP Control':return id===41?'GTK Required '+(v>>5&1):'Publish ID 标志 '+(v>>3&1)
   case 'Extended Capabilities':return 'Pairing Setup '+(v>>8&1)+' · NPK/NIK Caching '+(v>>9&1)
   case 'Entry Control':return ['保留','Committed','Potential','Committed + Potential','Conditional','保留','Potential + Conditional','保留'][v&7]+' · 偏好 '+(v>>3&3)
@@ -299,3 +306,97 @@ function latencyStats(raw,timeout){
  const quantile=q=>passed[Math.ceil(q*passed.length)-1]??null
  return {total:values.length,success:passed.length,p50:quantile(.5),p95:quantile(.95),late:values.filter(x=>x!=='-'&&Number(x)>timeout).length,failed:values.filter(x=>x==='-').length}
 }
+
+// Plain 802.11 only. The input mode is explicit because a valid attribute can
+// start with the same octet as a management frame. Keep absolute offsets.
+const nafTypes=['','Ranging Request','Ranging Response','Ranging Termination','Ranging Report',
+ 'Data Path Request','Data Path Response','Data Path Confirm','Data Path Key Installment',
+ 'Data Path Termination','Schedule Request','Schedule Response','Schedule Confirm','Schedule Update Notification']
+function parsePacket(raw,mode='attrs'){
+ const b=parseHex(raw)
+ if(mode==='attrs')return readAttrs(b)
+ const result=[]
+ let p=0
+ function fail(reason){throw Error('偏移 '+p+' ｜ '+reason)}
+ function group(name,layout){
+  const offset=p
+  const fields=layout.map(([k,n])=>{
+   if(p+n>b.length)fail(k+' 不足 '+n+' B。')
+   const field=[k,p,b.slice(p,p+n)]
+   p+=n
+   return field
+  })
+  result.push({name,offset,len:p-offset,fields,id:null})
+ }
+ function contents(end){
+  if(p>=end)fail('未找到 NAN 属性。')
+  result.push(...readAttrs(b,p,end))
+  p=end
+ }
+ function vendor(){
+  if(p+4>b.length||b[p]!==0x50||b[p+1]!==0x6f||b[p+2]!==0x9a)fail('需要 Wi-Fi Alliance OUI 50 6F 9A 和类型。')
+  const type=b[p+3]
+  group('Wi-Fi Alliance 标识',[['OUI',3],['OUI Type',1]])
+  return type
+ }
+ if(mode==='mac'){
+  if(![0x80,0xd0].includes(b[0]))fail('只支持标准 Beacon 或 Action 帧。从 Frame Control 开始，去除 Radiotap 和 FCS。')
+  if(b.length<24)fail('管理帧头不足 24 B。')
+  if((b[1]&0xc7)||(b[22]&15))fail('不处理受保护、分片、带附加控制字段或 DS 标志的帧。')
+  group('802.11 管理帧头',[['Frame Control',2],['Duration',2],['Address 1 · DA',6],['Address 2 · SA',6],['Address 3 · BSSID',6],['Sequence Control',2]])
+  if(b[0]===0x80){
+   group('Beacon 固定字段',[['Timestamp',8],['Beacon Interval',2],['Capability Information',2]])
+   mode='ies'
+  }else mode='action'
+ }
+ if(mode==='action'){
+  if(b[p]!==4||b[p+1]!==9)fail('需要 Public Action 的 04 09 前缀。')
+  group('Public Action',[['Category',1],['Action',1]])
+  const type=vendor()
+  if(type===24)group('NAN Action Frame',[['NAF Subtype',1]])
+  else if(type!==19)fail('仅支持 SDF 0x13 或 NAF 0x18。')
+  else result.at(-1).name+=' · SDF'
+  contents(b.length)
+ }else if(mode==='ies'){
+  let found=false
+  while(p<b.length){
+   if(p+2>b.length)fail('信息元素头缺少长度字节。')
+   const n=b[p+1],end=p+2+n
+   if(end>b.length)fail('信息元素声明 '+n+' B，实际只剩 '+(b.length-p-2)+' B。')
+   const nan=b[p]===221&&n>=4&&b[p+2]===80&&b[p+3]===111&&b[p+4]===154&&b[p+5]===19
+   if(!nan){
+    group('其他信息元素',[['Element ID',1],['IE Length',1],...(n?[['IE Data',n]]:[])])
+    continue
+   }
+   group('NAN 信息元素',[['Element ID',1],['IE Length',1]])
+   vendor()
+   contents(end)
+   found=true
+  }
+  if(!found)fail('未发现带 50 6F 9A 13 的厂商信息元素。')
+ }else fail('请选择已支持的输入格式。')
+ return result
+}
+
+// Constructed classroom examples, not observations. No bytes from the editor
+// are ever included in a downloaded file.
+const exampleFrames=[
+ ['Sync Beacon','80 00 00 00 FF FF FF FF FF FF 02 00 00 00 00 11 50 6F 9A 01 12 34 10 00 00 00 08 00 00 00 00 00 00 02 00 00 DD 19 50 6F 9A 13 00 02 00 64 2A 01 0D 00 02 00 00 00 00 11 2A 64 00 00 00 08 00'],
+ ['SDF · Publish','D0 00 00 00 51 6F 9A 01 00 00 02 00 00 00 00 11 50 6F 9A 01 12 34 20 00 04 09 50 6F 9A 13 03 09 00 11 22 33 44 55 66 01 00 00 0E 03 00 01 44 04'],
+ ['NAF · Request','D0 00 00 00 02 00 00 00 00 11 02 00 00 00 00 22 50 6F 9A 01 12 34 30 00 04 09 50 6F 9A 18 05 10 0C 00 01 00 00 02 00 00 00 01 22 03 08 01']
+]
+function samplePcap(){
+ const frames=exampleFrames.map(([,raw])=>parseHex(raw))
+ const view=new DataView(new ArrayBuffer(24+frames.reduce((n,b)=>n+16+b.length,0)))
+ let p=0
+ function write(value){view.setUint32(p,value,true);p+=4}
+ // Classic pcap 2.4, little endian, LINKTYPE_IEEE802_11 (105).
+ ;[0xa1b2c3d4,0x00040002,0,0,65535,105].forEach(write)
+ frames.forEach((frame,i)=>{
+  ;[0,i*1000,frame.length,frame.length].forEach(write)
+  new Uint8Array(view.buffer,p,frame.length).set(frame)
+  p+=frame.length
+ })
+ return new Uint8Array(view.buffer)
+}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats,parsePacket,exampleFrames,samplePcap}

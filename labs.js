@@ -5,12 +5,39 @@ const info=(title,t,ok=true)=>`<div role="status" class="notice ${ok?'':'warn'}"
 const addresses=['02:00:00:00:00:11','02:00:00:00:00:22','02:00:00:00:00:33']
 const sample='00 02 00 64 2A  02 06 00 A1 B2 C3 D4 E5 F6'
 const fixture=([id,,payload])=>hex([id,payload.split(' ').length,0])+' '+payload
+function packetEditor(initial){
+ const full=initial===sample
+ const examples=full?exampleFrames.map(([name,raw])=>`<button type="button" data-mode="mac" data-bytes="${raw}">${name}</button>`).join(''):''
+ return (full?`<h2>选择合成样例</h2><div class="tools">${examples}</div>
+ <details class="versions"><summary>下载 3 帧合成 PCAP，用 Wireshark 复核</summary>
+ <p>只包含上方三个固定示例，不包含输入框内容。时间与地址均为构造值，示例之间没有真实会话关系。</p>
+ <button type="button" class="btn" id="samplePcap">下载 atlas-synthetic.pcap</button>
+ <p>以 wifi_nan 过滤。在 TShark 4.4.19 中已核对 Beacon 的偏好 100、SDF 的控制字 0x0444 和请求的 NDP ID 3。<a href="#read/33">查看复核步骤</a></p></details>
+ ${choose('输入从哪里开始？','format',[['attrs','NAN 属性 · Attribute ID'],['mac','802.11 管理帧 · Frame Control'],['action','Public Action 帧体 · 04 09'],['ies','信息元素列表 · Element ID']])}
+ <p id="formatHint" class="hint"></p>`:'')+
+ `<label>十六进制字节流<textarea id="bytes" maxlength="4096" spellcheck="false">${initial}</textarea></label>
+ <div class="tools"><button type="button" data-bytes="${initial}">原始示例</button><button type="button" data-bytes="03 09 00 11 22 33 44 55 66 01 00 00">服务描述</button><button type="button" data-bytes="${fixture(attributes.find(a=>a[0]===44))}">配对引导</button><button type="button" data-bytes="${initial.slice(0,-3)}">截断示例</button></div>`
+}
+function downloadExamples(){
+ const link=document.createElement('a')
+ link.download='atlas-synthetic.pcap'
+ link.href=URL.createObjectURL(new Blob([samplePcap()],{type:'application/vnd.tcpdump.pcap'}))
+ document.body.append(link)
+ link.click()
+ link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+function packetIndex(list){
+ if(list[0].id!==null)return ''
+ const attrs=list.filter(o=>o.id!==null)
+ return `<div class="packet-index"><b>共 ${attrs.length} 项属性 · 选择偏移跳转</b><div class="tools">${attrs.map(a=>`<button type="button" data-jump="${a.offset}">+${a.offset}　${codeID(a.id)} · ${a.name}</button>`).join('')}</div></div>`
+}
 function decoded(list){
- return '<p id="byteInfo" role="status">选择字节或字段，查看对应位置。偏移从 0 开始。</p>'+list.map(o=>{
+ return packetIndex(list)+'<p id="byteInfo" role="status">选择字节或字段，查看对应位置。偏移从 0 开始。</p>'+list.map(o=>{
   const key=p=>'data-field="'+p+'" aria-pressed="false"'
   const bytes=o.fields.map(([k,p,x])=>x.map((b,j)=>`<button type="button" ${key(p)} aria-label="偏移 ${p+j}，${k}，${hex([b])}">${hex([b])}</button>`).join('')).join('')
   const values=o.fields.map(([k,p,x])=>[`<button type="button" ${key(p)}>${k}</button>`,p,x.length,'<code>'+hex(x)+'</code>',fieldMeaning(o.id,k,x)])
-  return `<h2>${o.name} · ${o.len} B 载荷</h2><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','解读 / 数值'],values)
+  return `<h2 id="offset-${o.offset}" tabindex="-1">${o.name} · ${o.len} B${o.id===null?'':' 载荷'}</h2><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','解读 / 数值'],values)
  }).join('')
 }
 const choose=(label,id,choices)=>`<label>${label}<select id="${id}">${choices.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>`
@@ -22,7 +49,7 @@ function labForm(n,initial=sample){
  <h2>独立比较两个集群 · §3.4.1.1</h2><p>将锚点偏好置于高 8 位，拼接低 19 位清零的 TSF。这里的 X、Y 与上方设备参数独立。</p>
  <div class="split">${[0,1].map(j=>'<fieldset><legend>集群 '+'XY'[j]+'</legend>'+input('锚点偏好','pref'+j,100)+input('TSF（μs）','tsf'+j,524288+j*524288)+'</fieldset>').join('')}</div>`,
  ()=>slider('从第一个窗口起点算起（TU）','tu',100,0,1023),
- ()=>`<label>属性字节流（十六进制）<textarea id="bytes" maxlength="4096" spellcheck="false">${initial}</textarea></label><div class="tools"><button type="button" data-bytes="${initial}">原始示例</button><button type="button" data-bytes="03 09 00 11 22 33 44 55 66 01 00 00">服务描述</button><button type="button" data-bytes="${fixture(attributes.find(a=>a[0]===44))}">配对引导</button><button type="button" data-bytes="${initial.slice(0,-3)}">截断示例</button></div>`,
+ ()=>packetEditor(initial),
  ()=>`<div class="split">${input('往返间隔 t₄ − t₁（ns）','rt',16020,'number','step="any" min="0"')}${input('应答间隔 t₃ − t₂（ns）','reply',16000,'number','step="any" min="0"')}</div>`,
  ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="split">${choose('信道','ch'+j,[['6','2.4 GHz · 6'],['36','5 GHz · 36']])}${choose('可用性','commit'+j,[['committed','已承诺'],['potential','潜在']])}</div><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join(''),
  ()=>`<div class="trio">${choose('链路条件','link',[['reuse','已有兼容 NDL'],['new','新调度需确认']])}${choose('对端响应','decision',[['accept','继续'],['reject','拒绝']])}${choose('网络与应用','network',[['ok','服务就绪'],['pending','地址未就绪'],['refused','端口拒绝'],['lost','网络丢失']])}</div>`,
@@ -30,7 +57,7 @@ function labForm(n,initial=sample){
  ()=>`<label>各轮首条业务响应时延（ms），失败填 -<textarea id="runs" maxlength="12000" spellcheck="false">210 340 230 190 370 295 - 2100 960 260</textarea></label>${input('限时（ms）','deadline',1000,'number','min="0" step="any"')}`
  ][n]()
 }
-const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','输入须从 NAN Attribute ID 开始。支持 34 类属性的部分字段，未知属性按长度跳过。仅检查结构，未验证完整语义。内容仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
+const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','四种输入格式需手动选对起点。34 类属性支持字段解读，0x2D、0x2E 仅识别名称。未知载荷原样保留。所有输入仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
 notes.push(
  '非安全关联的简化单播示意。新调度选取需要确认的分支，省略重传与其他管理帧。网络、TCP、应用事件分层展示。',
  '基于 v4.0 引导方式引用与开源字段做的教学流程。首次设置与再次验证各压缩为逻辑步骤，未实现密钥操作或真实消息计时。',
@@ -71,7 +98,14 @@ function bindLab(n){
    out.innerHTML=`<div class="track"><i style="left:${t/10.24}%"></i></div><div class="scale"><span>0 TU</span><span>512 TU</span><span>1024 TU</span></div>`+info(wait?'还需等待 '+(wait*1.024).toFixed(3)+' ms':'正在发现窗口内','蓝色区域是发现窗口，竖线是观察起点。'+(wait?'距离下一窗口还有 '+wait+' TU。':'本窗口还剩 '+(16-t%512)+' TU。'))
   }else if(n===3){
    try{
-    let list=parseAttrs(val('bytes'))
+    const format=$('#format')?.value||'attrs'
+    if($('#formatHint'))$('#formatHint').textContent={
+     attrs:'从 1 B ID 和 2 B 小端长度起读。选择上方整帧示例会自动切换模式。',
+     mac:'仅限 Beacon 或未保护的 Public Action 帧，不带 Radiotap、FCS 或分片。粘贴单帧十六进制，不能直接导入 PCAP。',
+     action:'从 04 09 50 6F 9A 开始，后接 13（SDF）或 18（NAF）及对应字段。',
+     ies:'支持串联信息元素。只展开厂商元素 DD 中的 50 6F 9A 13。'
+    }[format]
+    const list=parsePacket(val('bytes'),format)
     out.innerHTML=decoded(list)
    }catch(e){out.innerHTML=info('无法解析',e.message,false)}
   }else if(n===4){
@@ -103,7 +137,14 @@ function bindLab(n){
  form.onreset=()=>requestAnimationFrame(update)
  form.onclick=e=>{
   const b=e.target.closest('button')
-  if(b?.dataset.bytes){document.getElementById('bytes').value=b.dataset.bytes;update()}
+  if(b?.id==='samplePcap')downloadExamples()
+  if(b?.dataset.jump){
+   const h=document.getElementById('offset-'+b.dataset.jump)
+   h.focus({preventScroll:true});h.scrollIntoView()
+  }
+  if(b?.dataset.bytes){
+   if($('#format'))$('#format').value=b.dataset.mode||'attrs'
+   document.getElementById('bytes').value=b.dataset.bytes;update()}
   if(b?.dataset.field){
    let pos=b.dataset.field
    out.querySelectorAll('[data-field]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.field===pos))

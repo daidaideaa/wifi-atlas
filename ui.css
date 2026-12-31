@@ -133,3 +133,7 @@ pre{background:var(--wash);overflow:auto;padding:18px;line-height:1.65}pre code{
 .unit h2,#panel h2{font-size:19px}.inner p a{text-decoration:underline;text-underline-offset:3px}
 #main:focus{outline:0}.tree a[aria-current=page],.toc .active{font-weight:650}
 #matches .row:focus-visible{outline-offset:-3px}
+.packet-index{margin:20px 0}.packet-index .tools{margin-top:8px}
+.packet-index button{max-width:100%;text-align:left;overflow-wrap:anywhere}
+#result h2[id]{scroll-margin-top:160px}
+#byteInfo{max-height:24vh;overflow:auto}

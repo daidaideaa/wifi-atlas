@@ -104,3 +104,35 @@ for(const [id,,payload] of attributes){
  }
 }
 console.log(variants+' single-byte variants checked for structural boundaries')
+const {parsePacket,exampleFrames,samplePcap}=require('./models.js')
+const pcap=Buffer.from(samplePcap())
+assert.equal(pcap.readUInt32LE(20),105)
+let record=24
+exampleFrames.forEach(([,raw],i)=>{
+ const rows=parsePacket(raw,'mac'),frame=Buffer.from(raw.replaceAll(' ',''),'hex')
+ assert.deepEqual(rows.filter(a=>a.id!==null).map(a=>a.offset),[[42,47],[30,42],[31]][i])
+ assert.deepEqual(Buffer.from(rows.flatMap(x=>x.fields.flatMap(f=>f[2]))),frame)
+ assert.equal(pcap.readUInt32LE(record+8),frame.length)
+ assert.deepEqual(pcap.subarray(record+16,record+16+frame.length),frame)
+ record+=16+frame.length
+ const start=i?24:36
+ assert.deepEqual(parsePacket(raw.slice(start*3),i?'action':'ies').filter(x=>x.id!==null).map(a=>a.id),rows.filter(x=>x.id!==null).map(a=>a.id))
+ for(let j=0;j<frame.length;j++){
+  // A Publish cut precisely before its optional extension remains parseable.
+  if(i===1&&j===42)continue
+  assert.throws(()=>parsePacket(raw.slice(0,j*3),'mac'),/偏移|完整字节|只接受/)
+ }
+})
+assert.equal(record,pcap.length)
+for(const raw of ['D0 40','D0 04','D0 80','D0 01','08 00'])assert.throws(()=>parsePacket(raw+exampleFrames[1][1].slice(5),'mac'))
+const ie='DD 09 50 6F 9A 13 00 02 00 64 2A'
+assert.deepEqual(parsePacket('00 00 '+ie+' '+ie,'ies').filter(x=>x.id===0).map(a=>a.offset),[8,19])
+assert.throws(()=>parsePacket(ie.replace('DD 09','DD 08')+' 00 00','ies'),/偏移 6/)
+assert.throws(()=>parsePacket(ie.replace('DD 09','DD 0A'),'ies'),/偏移 0/)
+assert.throws(()=>parsePacket('04 09 50 6F 9A 18','action'),/Subtype/)
+assert.throws(()=>parsePacket('04 09 50 6F 9A 12','action'),/SDF/)
+assert.throws(()=>parsePacket('04 09 00 00 00 13','action'),/OUI/)
+assert.match(fieldMeaning(14,'SDEA Control',[0x44,4]),/GTK Required 1/)
+assert.match(fieldMeaning(14,'SDEA Control',[0x44,0]),/GTK Required 0/)
+assert.match(parseAttrs('2E 01 00 00')[0].name,/Power Envelope/)
+console.log('802.11 containers, headers, truncation and PCAP records checked')

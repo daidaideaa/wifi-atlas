@@ -2,14 +2,14 @@
 
 [网站](https://daidaideaa.github.io/wifi-atlas/) · [协议指南](https://daidaideaa.github.io/wifi-atlas/#guide) · [报文参考](https://daidaideaa.github.io/wifi-atlas/#frames) · [实验室](https://daidaideaa.github.io/wifi-atlas/#lab) · [平台实现](https://daidaideaa.github.io/wifi-atlas/#platform) · [版本索引](https://daidaideaa.github.io/wifi-atlas/#sources)
 
-15 个模块、32 篇原创解读。原有 #read/1 至 #read/20、#guide/1 至 #guide/4、#terms、#lab/1 至 #lab/6 和 #sources 保持可用。Ctrl / ⌘ + K 可搜索字段、节号、版本和 API。
+15 个模块、33 篇原创解读。原有 #read/1 至 #read/20、#guide/1 至 #guide/4、#terms、#lab/1 至 #lab/6 和 #sources 保持可用。Ctrl / ⌘ + K 可搜索字段、节号、版本和 API。
 
 ## 复现几个边界
 
 - [服务发现](https://daidaideaa.github.io/wifi-atlas/#lab/1) 中对比按需发布与被动订阅、主动订阅。用 jpeg,* 与 jpeg,small 观察通配。
 - [排名与集群等级](https://daidaideaa.github.io/wifi-atlas/#lab/2) 中让 B 离开。比较 TSF 524287 和 524288 微秒。
 - [窗口](https://daidaideaa.github.io/wifi-atlas/#lab/3) 中观察第 15、16 TU 的差别。
-- [属性解析](https://daidaideaa.github.io/wifi-atlas/#lab/4) 从 Attribute ID 读起，最多输入 4096 个字符。34 类属性支持不同深度的结构解析。未知项按长度跳过。不能直接解析 PCAP、Radiotap 或整帧。
+- [属性解析](https://daidaideaa.github.io/wifi-atlas/#lab/4) 支持属性、信息元素列表、Public Action 帧体和指定的 802.11 管理帧，最多输入 4096 个字符。34 类属性支持不同深度的结构解析。未知项按长度跳过。需剥离 Radiotap 和 FCS，暂不导入 PCAP。可下载三帧合成 PCAP。
 - [FTM](https://daidaideaa.github.io/wifi-atlas/#lab/5) 对照时差与理想距离。[调度](https://daidaideaa.github.io/wifi-atlas/#lab/6) 检查时隙交集。
 
 - [首包路径](https://daidaideaa.github.io/wifi-atlas/#lab/7) 和 [配对推演](https://daidaideaa.github.io/wifi-atlas/#lab/8) 提供成功、拒绝、重试等分支。[统计工具](https://daidaideaa.github.io/wifi-atlas/#lab/9) 计算限时成功率和成功样本分位数。
@@ -32,3 +32,13 @@
 - v3.2 §9.5 的 25 个小节中有 24 个至少提供一个结构示例。同一小节可能定义多个属性。§9.5.20 的 0x1C 报告体按未知数据保留，未实现 IEEE 测距报告解析。
 - v4.0 的 Android、Apple 和开源实现引用单独编目。版本切换只换对照说明。第三方目录中的日期、6 GHz 和章节线索单列，不能视为对联盟当前发布状态的确认。
 - 浏览器测试使用 Chromium 视口模拟，覆盖内容页、字段、搜索、深浅主题与实验分支。未在手机硬件、Safari 或原生 SDK 上测试。运行期间不上传用户输入、密钥或抓包。
+
+## 独立复核报文
+
+从实验室下载 atlas-synthetic.pcap。此文件用固定构造数据生成，未记录空口流量，三帧无会话关联。用 TShark 4.4.19 执行以下命令，核对偏好 0x64、SDEA 控制字 0x0444 及 NDP ID 0x03。各帧的属性载荷长度分别为 2 和 13、9 和 3、12 字节。
+
+```sh
+tshark -nr atlas-synthetic.pcap -T fields -e frame.number -e wifi_nan.attribute.len -e wifi_nan.master_indication.preference -e wifi_nan.sdea.ctr -e wifi_nan.ndp.id -e _ws.malformed
+```
+
+工具能识别样例类型和上述字段，并不能证明满足每个过程的必选项。AOSP 的 nan.h 提供 SDEA 位 10 和 TPEA 属性 ID 的独立实现依据，0x2E 内容仍按原值保留。

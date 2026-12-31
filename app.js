@@ -42,7 +42,7 @@ function tree(n){
 function article(i){
  const n=i+1,[t,en,ref,lab,src,q,flow,idea,example,check]=chapters[i]
  const related=attributes.filter(a=>a[4]===n)
- const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16,21,23],23:[22],30:[10,14],31:[14],24:[11,19,14],25:[13]}[n]||[])])]
+ const refs=[...new Set([src,...(versionOf(n)==='v3.2'?[17]:[]),...({14:[15],18:[1,8],19:[16,21,23],23:[22],30:[10,14],31:[14,25],32:[25],33:[14,26,27],24:[11,19,14],25:[13]}[n]||[])])]
  const blocks=[['mechanism','工作机制','<p>'+idea+'</p>'+(diagrams[n]?.()||'<p class="steps">'+flow.split('|').join(' → ')+'</p>')],
  ['case','场景推演','<p>'+example+'</p>'+supplement(n)],
  ['check','如何验证',`<p>${check}</p><a class="btn blue" href="#lab/${lab+1}">${ico('lab')}${experiments[lab][0]}</a>${related.map(([id,name])=>row('frames/'+codeID(id),name,codeID(id))).join('')}`],
@@ -74,8 +74,9 @@ function supplement(n){
   17:[['字节','解释','下一步'],[['00','属性类型','查 Master Indication'],['02 00','小端长度 2','从偏移 3 取 2 B'],['64 2A','偏好 100、随机因子 42','偏移 5 开始下一项']]],
   18:[['Android 事件','可以确认','仍需确认'],[['onAttached','获得父会话','发现是否开启'],['onPublishStarted','本地发布启动','对端接收'],['onServiceDiscovered','本端发现服务','对端身份及网络'],['onLost','该网络丢失','其余会话状态']]],
   19:[['Apple 配置','对照动作'],[['com.apple.developer.wifi-aware','核对 Publish / Subscribe 权限与签名'],['WiFiAwareServices','在 Info.plist 声明双方约定的服务'],['已配对设备','确认应用有权访问选定设备'],['Network framework','验证连接就绪，再交换应用层版本']]],
+  33:[['示例 · 人工构造','第一个属性的偏移','对照结果'],['Sync Beacon|42|Master Preference = 100','SDF · Publish|30|SDEA Control = 0x0444','NAF · Request|31|NDP ID = 3'].map(line=>line.split('|'))],
   30:[['对端状态','检查点'],[['主动订阅','确认对端发布的服务与引导能力'],['发布端可配对','0x2A 开启设置和缓存，最小化 TXT 信息'],['已配对重连','关闭设置、保留缓存，移除设备名称'],['安全能力','Apple 指南列出套件 ID 5、7，检查能力字段与对应 Publish ID']]],
-  31:[['属性','v4.0 线索','检查'],[['<a href="#frames/0x0E">SDEA</a>','§9.5.4.2','发现阶段的 GTK 要求，本站未解此位'],['<a href="#frames/0x29">NDPE</a>','Apple §55.3','数据通路的 GTK 要求'],['<a href="#frames/0x12">Availability</a>','§9.5.17.1','实时模式下基础设施信道的潜在可用性偏好 3'],['<a href="#frames/0x0B">Country Code</a>','§9.5.12','实际位置与频段约束']]],
+  31:[['属性','v4.0 线索','检查'],[['<a href="#frames/0x0E">SDEA</a>','§9.5.4.2','发现阶段 · 位 10，掩码 0x0400'],['<a href="#frames/0x29">NDPE</a>','Apple §55.3','通路请求 · 位 5，掩码 0x20'],['<a href="#frames/0x12">Availability</a>','§9.5.17.1','实时模式下基础设施信道的潜在可用性偏好 3'],['<a href="#frames/0x0B">Country Code</a>','§9.5.12','实际位置与频段约束']]],
   24:[['观察对象','能说明什么'],[['0x2A','能力扩展，检查双方配置'],['0x2B','身份解析字段存在，验证结果另查'],['0x2C','引导方式与状态，不能证明业务已授权']]]
  }
  return (data[n]?table(...data[n]):'')+([6,18,19].includes(n)?examplePanel(n===19?2:0):'')
@@ -109,10 +110,10 @@ const attrRef=id=>id===44?'v4.0 §9.5.21.7 · 引导方式对照':[42,43].includ
 function frames(id){
  const a=attributes.find(x=>x[0]===id)
  if(!a)return title('报文参考','按 Attribute ID 查找。每项提供可编辑的合成样例、字段偏移和截断测试。')+
- [16,17].map(chapterRow).join('')+attributes.map(([k,t])=>row('frames/'+codeID(k),codeID(k)+'　'+t,attrRef(k))).join('')
+ row('lab/4','整帧解析与合成 PCAP','Beacon · SDF · NAF')+[16,17,33].map(chapterRow).join('')+attributes.map(([k,t])=>row('frames/'+codeID(k),codeID(k)+'　'+t,attrRef(k))).join('')
  const legacy=[5,6,7,8,12].includes(id)?info('历史格式','v3.2 已标记该属性为过时。保留此页便于阅读早期记录。',false):''
  return `<div class="crumb"><a href="#frames">报文参考</a> / ${codeID(id)}</div>${title(a[1],attrRef(id))}<p>${a[3]}</p>${legacy}${comparePanel(id)}
- <p class="hint">从属性头起算。Length 为小端载荷长度，整项另加 3 B。字段按 ${refLink(14)} 对照，结构示例未经空口验证。</p>
+ <p class="hint">从属性头起算。Length 为小端载荷长度，整项另加 3 B。字段按 ${refLink(14)}${id===14?' 和 '+refLink(25):id===15?' 和 '+refLink(27):''} 对照，结构示例未经空口验证。</p>
  <form id="panel">${labForm(3,fixture(a))}<div id="result"></div><div class="end"><button type="reset">恢复示例</button></div></form>${chapterRow(a[4])}`
 }
 function lab(n){
