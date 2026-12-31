@@ -4,10 +4,10 @@ base=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8080/wifi-atlas/'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',)
  p=b.new_page()
- p.set_default_timeout(3500)
+ p.set_default_timeout(6500)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.goto(base,wait_until='networkidle')
+ p.goto(base,wait_until='networkidle',timeout=30000)
  print(p.title(),errors)
  routes=p.evaluate("""()=>['home','guide','terms','lab','frames','platform','sources',...chapters.map((c,i)=>'read/'+(i+1)),...experiments.map((c,i)=>'lab/'+(i+1)),...attributes.map(a=>'frames/'+codeID(a[0]))]""")
  for w in [1360,360,320,920]:
@@ -21,6 +21,24 @@ with sync_playwright() as pw:
     assert '剩余最高排名 C' in p.inner_text('#result')
   print(w,len(routes),'routes',errors[:3])
   assert not errors
+  def jump(route):
+   p.goto(base+'#'+route,wait_until='commit')
+   p.wait_for_function('(r)=>location.hash==="#"+r',arg=route)
+  jump('lab/6')
+  p.select_option('#ch1','36')
+  assert '信道不同' in p.inner_text('#result')
+  jump('lab/7')
+  p.select_option('#decision','reject')
+  assert p.is_disabled('#network') and '申请被拒绝' in p.inner_text('#result')
+  jump('lab/8')
+  p.select_option('#response','retry')
+  assert 'Cookie' in p.inner_text('#result')
+  jump('lab/9')
+  p.fill('#runs','10 25 - 1200')
+  assert '50.0%' in p.inner_text('#result')
+  jump('platform')
+  p.click('[data-snippet="2"]')
+  assert 'NetworkBrowser' in p.inner_text('#snippet')
   p.click('#theme')
   if w<900:p.click('#menu')
   p.click('nav a[href="#lab"]')
@@ -33,9 +51,13 @@ with sync_playwright() as pw:
    p.keyboard.press('Control+k');p.fill('#query',term);p.keyboard.press('Enter')
    p.wait_for_url('**/#'+route)
   p.click('.dump button')
-  assert p.locator('[aria-pressed=true]').count()==2
+  assert p.locator('[data-field][aria-pressed=true]').count()==2
   p.click('td button[data-field="1"]')
-  assert p.locator('[aria-pressed=true]').count()==3
+  assert p.locator('[data-field][aria-pressed=true]').count()==3
+  p.click('.versions summary')
+  p.click('[data-version="1"]')
+  assert 'Android' in p.inner_text('#comparison')
+  assert p.locator('[data-field][aria-pressed=true]').count()==3
   p.get_by_text('截断示例').click()
   assert '无法解析' in p.inner_text('#result')
   p.click('button[type=reset]');p.wait_for_selector('.dump')

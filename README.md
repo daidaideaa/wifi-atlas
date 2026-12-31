@@ -12,6 +12,8 @@
 - [属性解析](https://daidaideaa.github.io/wifi-atlas/#lab/4) 从 Attribute ID 读起，最多输入 4096 个字符。34 类属性支持不同深度的结构解析。未知项按长度跳过。不能直接解析 PCAP、Radiotap 或整帧。
 - [FTM](https://daidaideaa.github.io/wifi-atlas/#lab/5) 对照时差与理想距离。[调度](https://daidaideaa.github.io/wifi-atlas/#lab/6) 检查时隙交集。
 
+- [首包路径](https://daidaideaa.github.io/wifi-atlas/#lab/7) 和 [配对推演](https://daidaideaa.github.io/wifi-atlas/#lab/8) 提供成功、拒绝、重试等分支。[统计工具](https://daidaideaa.github.io/wifi-atlas/#lab/9) 计算限时成功率和成功样本分位数。
+
 ## 证据与边界
 
 旧版节号来自 v3.2 目录与修订表。[AOSP](https://source.android.com/docs/core/connect/wifi-aware) 和 [Android API](https://developer.android.com/reference/android/net/wifi/aware/AwarePairingConfig) 明确引用 v4.0。[联盟文件入口](https://www.wi-fi.org/file/wi-fi-aware-specification) 在表单前未显示修订号。未核实最新版全文、完整变更或认证计划修订号。文中的平台行为依据公开文档。实验与报文字节均为自制示例，未做真机互通、抓包验证或认证测试。
@@ -20,6 +22,6 @@
 
 静态 HTML、CSS 和经典 JavaScript，运行时无第三方依赖。content.js 存放章节与证据，app.js 负责路由与搜索，graphics.js 绘制时序，models.js 和 labs.js 分离计算与界面。新增文章追加到 chapters 末尾，避免改变既有编号。
 
-在仓库根目录运行 node test.cjs。用 python3 -m http.server 8000 启动本地服务，访问 http://localhost:8000/ 。服务名摘要需要 HTTPS 或 localhost。可选的浏览器回归需要 Python Playwright 和 /usr/bin/chromium，运行 python3 browser_test.py http://localhost:8000/ 或传入完整 Pages 首页 URL（含末尾斜杠）。
+在仓库根目录运行 node test.cjs。修改脚本或样式后运行 node test.cjs --stamp 更新 index.html 的资源版本，再运行 node test.cjs 复核，避免旧缓存与新页面混用。用 python3 -m http.server 8000 启动本地服务，访问 http://localhost:8000/ 。服务名摘要需要 HTTPS 或 localhost。可选的浏览器回归需要 Python Playwright 和 /usr/bin/chromium，运行 python3 browser_test.py http://localhost:8000/ 或传入完整 Pages 首页 URL（含末尾斜杠）。
 
 沿用 main 上的 GitHub Actions，先执行 Node 测试，再按白名单打包静态文件发布到 Pages。新增运行时文件须同步检查工作流的打包清单。浏览器回归独立于部署流水线。

@@ -102,3 +102,39 @@ const v4Evidence=[
  [31,'附录 J','IPv6 链路本地地址','Apple §55.6',21],
  [25,'节号待核','非同步发现 USD','wpa_supplicant',12]
 ]
+experiments.push(
+ ['数据通路与首包','切换新调度、拒绝、网络丢失和 TCP 端口状态。','link'],
+ ['配对与重试','比较首次引导、稍后重试、拒绝和已配对验证。','chip'],
+ ['首包时延统计','输入多轮毫秒数，将失败与超时纳入成功率。','list']
+)
+for(const [index,ids] of [[6,[11,23]],[7,[24,30]],[8,[20]]])for(const id of ids)chapters[id-1][3]=index
+const platformSnippets=[
+ ['Kotlin · Android 8.0+',`val request = SubscribeConfig.Builder()
+    .setServiceName("atlas-print")
+    .setSubscribeType(SubscribeConfig.SUBSCRIBE_TYPE_ACTIVE)
+    .build()
+session.subscribe(request, callback, handler)`,'假设已有 WifiAwareSession、DiscoverySessionCallback 与 Handler。先检查权限和可用性。等待 onSubscribeStarted，再记录 onServiceDiscovered。退出时关闭订阅。',3],
+ ['Java · Android 8.0+',`PublishConfig config = new PublishConfig.Builder()
+    .setServiceName("atlas-print")
+    .setPublishType(PublishConfig.PUBLISH_TYPE_SOLICITED)
+    .build();
+session.publish(config, callback, handler);`,'此端等待匹配请求，与左侧 Kotlin 主动订阅搭配。onPublishStarted 后仍需监听对端消息，才能取得向该对端申请通路所需的 PeerHandle。',2],
+ ['Swift · iOS 26+',`if let service = WASubscribableService
+    .allServices["_atlas-print._tcp"] {
+    let browser = NetworkBrowser(
+        for: .wifiAware(.connecting(
+            to: .matching(allowedPeers), from: service
+        ))
+    )
+    // 在异步任务中运行 browser，选择已授权的端点
+}`,'导入 WiFiAware 与 Network。服务需预先声明，allowedPeers 是应用针对已配对设备的 Predicate。这里仅构造浏览器。服务名未与 Android 示例做互通映射。',23]
+]
+const comparisons={
+ 14:['§9.5.4.1 · 按旧版布局拆分 SDEA。','Apple §55.3–4 引用 §9.5.4.2 表 55，要求检查 GTK Required。暂不推断该位偏移。'],
+ 11:['§9.5.12 · 读取两字节国家信息。','Apple §55.3–4 引用 §9.5.12，说明位置未知时的 XZ 与频段限制。'],
+ 18:['§9.5.17 · 对照表 88–92 读取条目控制、位图与信道。','Apple §55.6 引用 §9.5.17.1，建议实时模式的基础设施信道潜在可用性偏好为 3。'],
+ 30:['§9.5.23.3 · 读取并发网络的信道与信标信息。','Apple §55.3–4 引用 §9.5.23.3，连接 AP 的对端需检查该扩展。'],
+ 34:['§9.5.21 · 安全属性组。','Apple §55.3–4 引用 §9.5.21.2，列出套件 ID 5 和 7。'],
+ 41:['§9.5.16 · 按公共前缀和 TLV 拆分。','Apple §55.3–4 要求通路请求检查 GTK Required。该位按 Wireshark 解释。'],
+ 44:['旧版 §9.5.21 仅作安全属性组对照，未据此推导引导属性。','Android AwarePairingConfig 与 Apple §55.3 都指向 §9.5.21.7。详细布局按 Wireshark 核对。']
+}

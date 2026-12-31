@@ -222,7 +222,7 @@ function parseAttrs(raw){
  }
  return result
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter,fieldMeaning,pathScenario,pairingScenario,latencyStats}
 function clusterGrade(pref,tsf){
  if(!/^\d{1,3}$/.test(pref)||+pref>255||!/^\d{1,20}$/.test(tsf)||BigInt(tsf)>=1n<<64n)throw Error('偏好为 0–255，TSF 为 64 位无符号十进制微秒数。')
  return (BigInt(pref)<<64n)|((BigInt(tsf)>>19n)<<19n)
@@ -263,4 +263,39 @@ function fieldMeaning(id,k,x){
   case 'Anchor Master Rank':return '0x'+x.slice().reverse().map(b=>b.toString(16).padStart(2,'0')).join('')
   default:return x.length===1||/Length$|Control$|Maximum Latency|Comeback After|Beacon Interval|Max Idle Period/.test(k)?String(v):'—'
  }
+}
+
+function pathScenario(link,reply,network){
+ const steps=[[1,'Data Path Request'],[0,reply==='reject'?'Response · 拒绝':'Response · 继续']]
+ if(reply==='reject')return [steps,'申请被拒绝','保存原因码，检查安全配置与调度条件。此处不再等待 IP 地址。',false]
+ if(link==='new')steps.push([1,'Data Path Confirm'])
+ if(network==='lost')return [steps,'网络已丢失','释放旧网络上的业务资源。只在新网络就绪后才重试。',false]
+ if(network==='pending')return [steps,'等待地址与端口','确认对端链路本地地址和作用域，核对服务端监听端口及传输协议。',false]
+ steps.push([1,'TCP SYN'])
+ if(network==='refused'){
+  steps.push([0,'TCP RST'])
+  return [steps,'TCP 被拒绝','抓到 RST 时先核对端口和应用监听状态。这里不代表 NAN 发现失败。',false]
+ }
+ steps.push([0,'SYN + ACK'],[1,'ACK'],[1,'应用请求'],[0,'首条响应'])
+ return [steps,'收到业务响应','分别记录网络就绪、握手完成与收到首条业务响应的时间。',true]
+}
+function pairingScenario(mode,response,verification){
+ const steps=[]
+ if(mode==='new'){
+  steps.push([1,'Bootstrap Request'])
+  if(response==='reject')return [[...steps,[0,'Response · Rejected']],'对端拒绝','保存失败原因，结束本轮引导。',false]
+  if(response==='retry')steps.push([0,'Comeback · Cookie'],[1,'等待后重试 · Cookie'])
+  steps.push([0,'Response · Accepted'],[1,'Pair Setup（过程简写）'])
+ }else steps.push([1,'Pair Verification（过程简写）'])
+ const ok=verification==='ok'
+ steps.push([0,ok?'验证成功':'验证失败'])
+ return [steps,ok?'可继续申请数据通路':'停止建链',ok?'引导与验证结果不代替数据通路协商。应用层仍需确认对端权限。':'核对两端缓存与用户授权。验证失败不能直接降级为无保护连接。',ok]
+}
+function latencyStats(raw,timeout){
+ if(!Number.isFinite(timeout)||timeout<=0)throw Error('超时阈值应为正数。')
+ const values=raw.trim().split(/[\s,，]+/)
+ if(values.some(x=>x!=='-'&&(!/^\d+(\.\d+)?$/.test(x)||!Number.isFinite(Number(x)))))throw Error('每轮使用非负十进制毫秒值或 - 表示失败。')
+ const passed=values.filter(x=>x!=='-'&&Number(x)<=timeout).map(Number).sort((a,b)=>a-b)
+ const quantile=q=>passed[Math.ceil(q*passed.length)-1]??null
+ return {total:values.length,success:passed.length,p50:quantile(.5),p95:quantile(.95),late:values.filter(x=>x!=='-'&&Number(x)>timeout).length,failed:values.filter(x=>x==='-').length}
 }

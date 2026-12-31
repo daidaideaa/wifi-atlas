@@ -10,23 +10,32 @@ function decoded(list){
   const key=p=>'data-field="'+p+'" aria-pressed="false"'
   const bytes=o.fields.map(([k,p,x])=>x.map((b,j)=>`<button type="button" ${key(p)} aria-label="偏移 ${p+j}，${k}，${hex([b])}">${hex([b])}</button>`).join('')).join('')
   const values=o.fields.map(([k,p,x])=>[`<button type="button" ${key(p)}>${k}</button>`,p,x.length,'<code>'+hex(x)+'</code>',fieldMeaning(o.id,k,x)])
-  return `<h3>${o.name} · ${o.len} B 载荷</h3><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','解读 / 数值'],values)
+  return `<h2>${o.name} · ${o.len} B 载荷</h2><div class="dump">${bytes}</div>`+table(['字段','偏移','字节数','原值','解读 / 数值'],values)
  }).join('')
 }
+const choose=(label,id,choices)=>`<label>${label}<select id="${id}">${choices.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>`
 function labForm(n,initial=sample){
  return [
  ()=>`<div class="split">${['发布端 A','订阅端 B'].map((t,i)=>`<fieldset><legend>${t}</legend><label>工作模式<select id="mode${i}">${i?'<option value="listen">被动订阅 · Passive</option><option value="active">主动订阅 · Active</option>':'<option value="send">主动通告 · Unsolicited</option><option value="reply">按需响应 · Solicited</option><option value="both">组合发布</option>'}</select></label>${input('服务名','name'+i,'photo-share')}<code id="sid${i}"></code>${input('过滤项（如 jpeg,*）','filter'+i,'jpeg')}</fieldset>`).join('')}</div>`,
  ()=>`<div class="trio">${addresses.map((addr,i)=>`<fieldset><legend>设备 ${'ABC'[i]}</legend><code>${addr}</code>${slider('偏好值','p'+i,[90,115,115][i],2,254)}${slider('随机因子','r'+i,[18,200,143][i],0,255)}<code id="rank${i}"></code></fieldset>`).join('')}</div>
  <label>离开的设备<select id="removed"><option value="">均在线</option><option value="0">A</option><option value="1">B</option><option value="2">C</option></select></label>
- <h3>独立比较两个集群 · §3.4.1.1</h3><p>将锚点偏好置于高 8 位，拼接低 19 位清零的 TSF。这里的 X、Y 与上方设备参数独立。</p>
+ <h2>独立比较两个集群 · §3.4.1.1</h2><p>将锚点偏好置于高 8 位，拼接低 19 位清零的 TSF。这里的 X、Y 与上方设备参数独立。</p>
  <div class="split">${[0,1].map(j=>'<fieldset><legend>集群 '+'XY'[j]+'</legend>'+input('锚点偏好','pref'+j,100)+input('TSF（μs）','tsf'+j,524288+j*524288)+'</fieldset>').join('')}</div>`,
  ()=>slider('从第一个窗口起点算起（TU）','tu',100,0,1023),
  ()=>`<label>属性字节流（十六进制）<textarea id="bytes" maxlength="4096" spellcheck="false">${initial}</textarea></label><div class="tools"><button type="button" data-bytes="${initial}">原始示例</button><button type="button" data-bytes="03 09 00 11 22 33 44 55 66 01 00 00">服务描述</button><button type="button" data-bytes="${fixture(attributes.find(a=>a[0]===44))}">配对引导</button><button type="button" data-bytes="${initial.slice(0,-3)}">截断示例</button></div>`,
  ()=>`<div class="split">${input('往返间隔 t₄ − t₁（ns）','rt',16020,'number','step="any" min="0"')}${input('应答间隔 t₃ − t₂（ns）','reply',16000,'number','step="any" min="0"')}</div>`,
- ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join('')
+ ()=>['A','B'].map((t,j)=>`<fieldset><legend>设备 ${t} 的可用时隙</legend><div class="split">${choose('信道','ch'+j,[['6','2.4 GHz · 6'],['36','5 GHz · 36']])}${choose('可用性','commit'+j,[['committed','已承诺'],['potential','潜在']])}</div><div class="slots">${rep(8,i=>`<label><input id="slot${j}${i}" type="checkbox" ${[[0,1,4],[1,2,4]][j].includes(i)?'checked':''}><span>${i+1}</span></label>`)}</div></fieldset>`).join(''),
+ ()=>`<div class="trio">${choose('链路条件','link',[['reuse','已有兼容 NDL'],['new','新调度需确认']])}${choose('对端响应','decision',[['accept','继续'],['reject','拒绝']])}${choose('网络与应用','network',[['ok','服务就绪'],['pending','地址未就绪'],['refused','端口拒绝'],['lost','网络丢失']])}</div>`,
+ ()=>`<div class="trio">${choose('信任关系','relationship',[['new','首次配对'],['known','已有配对']])}${choose('引导响应','response',[['ok','接受'],['retry','稍后重试一次'],['reject','拒绝']])}${choose('配对结果','verification',[['ok','成功'],['fail','失败']])}</div>`,
+ ()=>`<label>各轮首条业务响应时延（ms），失败填 -<textarea id="runs" maxlength="12000" spellcheck="false">210 340 230 190 370 295 - 2100 960 260</textarea></label>${input('限时（ms）','deadline',1000,'number','min="0" step="any"')}`
  ][n]()
 }
-const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','输入须从 NAN Attribute ID 开始。支持 34 类属性的部分字段，未知属性按长度跳过。仅检查结构，未验证完整语义。内容仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','仅计算同一信道、相同粒度的两个 8 位示意位图的交集。实际可用性还要核对信道、周期和调度约束。']
+const notes=['有序过滤项用英文逗号分隔，* 表示零长度通配，留空表示无列表。双方各复用一组收发项，只支持服务名的常用 ASCII 子集。假设双方同信道、窗口重叠且无丢包。图中展示足以完成发现的一条路径。','固定三台设备的地址，偏好值选取普通非零示例范围。十六进制从高位到低位显示。离开模型假设剩余节点互相可见，省略传播、跳数、退避及实际超时。','采用 v3.2 的 2.4 GHz 基本模型，假定每个窗口均参与。条带表示可参与窗口的时间，不是发送成功概率。','输入须从 NAN Attribute ID 开始。支持 34 类属性的部分字段，未知属性按长度跳过。仅检查结构，未验证完整语义。内容仅在本地解析。','光速近似取 299 792 458 m/s。假定路径对称，忽略时钟频偏、设备校准误差和多径。','假设两个 8 位示意位图起点和粒度相同，单射频且不换信道。实际可用性还要核对信道、周期和调度约束。']
+notes.push(
+ '非安全关联的简化单播示意。新调度选取需要确认的分支，省略重传与其他管理帧。网络、TCP、应用事件分层展示。',
+ '基于 v4.0 引导方式引用与开源字段做的教学流程。首次设置与再次验证各压缩为逻辑步骤，未实现密钥操作或真实消息计时。',
+ '示例为合成数据。每个数字是一轮从本机发起到首次业务响应的时间，以英文逗号、中文逗号或空格分隔。等于阈值计成功。只对成功轮次排序，取向上取整的百分位名次。数据仅在本页计算。'
+)
 function bindLab(n){
  const val=id=>document.getElementById(id).value
  const form=document.querySelector('#panel'),out=document.querySelector('#result')
@@ -68,9 +77,24 @@ function bindLab(n){
   }else if(n===4){
    let rt=+val('rt'),reply=+val('reply'),d=meters(rt,reply)
    out.innerHTML=!val('rt')||!val('reply')||reply<0||d<0||!Number.isFinite(d)?info('请检查时间间隔','应答间隔应为非负值，且不能超过往返间隔。',false):info('理想距离 '+d.toFixed(3)+' m','单程传播时间为 ('+rt+' − '+reply+') / 2 = '+((rt-reply)/2).toFixed(3)+' ns。单程时间每增加 1 ns，距离增加约 30 cm。')
+  }else if(n===6||n===7){
+   if(n===6)$('#network').disabled=val('decision')==='reject'
+   else{
+    $('#response').disabled=val('relationship')==='known'
+    $('#verification').disabled=!$('#response').disabled&&val('response')==='reject'
+   }
+   const [rows,title,description,ok]=n===6?pathScenario(val('link'),val('decision'),val('network')):pairingScenario(val('relationship'),val('response'),val('verification'))
+   out.innerHTML=info(title,description,ok)+sequence('发起端','对端',rows,'流程推演 · 纵向间隔不代表实际时延。')
+  }else if(n===8){
+   try{
+    const {success,total,p50,p95,late,failed}=latencyStats(val('runs'),Number(val('deadline')))
+    out.innerHTML=info('限时成功率 '+(success*100/total).toFixed(1)+'%','共 '+total+' 轮，成功 '+success+' 轮，超时 '+late+' 轮，失败 '+failed+' 轮。')+(success?table(['成功样本','P50','P95'],[[success,p50+' ms',p95+' ms']]):'<p>没有限时成功的样本，无法计算分位数。</p>')
+   }catch(e){out.innerHTML=info('请检查样本',e.message,false)}
   }else{
    let slots=Array.from({length:8},(_,i)=>i).filter(i=>[0,1].every(j=>document.getElementById('slot'+j+i).checked))
-   out.innerHTML='<div class="slots">'+rep(8,i=>'<span class="'+(slots.includes(i)?'common':'')+'">'+(i+1)+'</span>')+'</div>'+info('共同可用 '+slots.length+' / 8',slots.length?'候选时隙为 '+slots.map(i=>i+1).join('、')+'。':'两端需要调整可用时间或另选信道。',!!slots.length)
+   const same=val('ch0')===val('ch1'),pending=[0,1].some(j=>val('commit'+j)==='potential')
+   if(!same)slots=[]
+   out.innerHTML='<div class="slots">'+rep(8,i=>'<span class="'+(slots.includes(i)?'common':'')+'">'+(i+1)+'</span>')+'</div>'+info((pending?'待协商时隙 ':'同信道承诺交集 ')+slots.length+' / 8',!same?'信道不同，时间重叠也无法直接通信。':slots.length?'时隙 '+slots.map(i=>i+1).join('、')+'。'+(pending?'至少一端只有潜在可用性，尚不能计为承诺。':'仍需检查调度是否成立。'):'两端需要调整可用时间或另选信道。',!!slots.length)
   }
 
  }
