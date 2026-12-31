@@ -4,7 +4,7 @@ function discover(pub,sub,a,b,fa,fb){
  if(!valid(a)||!valid(b))return [false,'服务名不符合演示范围','请使用 1 到 255 个英文字母、数字、点或连字符。']
  if(pub==='reply'&&sub==='listen')return [false,'双方都在等待','发布端只响应请求，订阅端只监听。改为主动订阅，或让发布端主动通告。']
  if(norm(a)!==norm(b))return [false,'服务名不匹配','检查拼写与分隔符。普通服务名中的 ASCII 大小写不影响匹配。']
- if(fa&&fb&&fa!==fb)return [false,'过滤项不同','模型只对比一个区分大小写的过滤项。改为相同值后再观察。']
+ if(!matchesFilter(fa,fb))return [false,'过滤项不同','核对项数与顺序。订阅项逐位对照发布项，星号通配，空项请删除。']
  return [true,'可以发现服务',pub==='reply'?'订阅端主动发出 Subscribe，发布端返回匹配的 Publish。':'订阅端可以从发布端主动发出的 Publish 中发现服务。']
 }
 function master(p,r,addr){
@@ -135,4 +135,15 @@ function parseAttrs(raw){
  }
  return result
 }
-if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes}
+if(typeof module!=='undefined')module.exports={discover,master,waitTU,meters,parseAttrs,attributes,clusterGrade,matchesFilter}
+function clusterGrade(pref,tsf){
+ if(!/^\d{1,3}$/.test(pref)||+pref>255||!/^\d{1,20}$/.test(tsf)||BigInt(tsf)>=1n<<64n)throw Error('偏好为 0–255，TSF 为 64 位无符号十进制微秒数。')
+ return (BigInt(pref)<<64n)|((BigInt(tsf)>>19n)<<19n)
+}
+function matchesFilter(pub,sub){
+ const split=s=>s?s.split(',').map(x=>x.trim()):[]
+ const p=split(pub),s=split(sub)
+ if([...p,...s].some(x=>!x))return false
+ if(!p.length)return s.every(x=>x==='*')
+ return s.length<=p.length&&s.every((x,i)=>x==='*'||p[i]==='*'||p[i]===x)
+}
